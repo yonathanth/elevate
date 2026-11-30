@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+/* Elevate: the public website's near-black and brand green (#0ace26). The panel
+   (components/layout/panel.css) and sign-in screens (components/auth/auth.css) build on
+   these tokens. */
+@theme {
+  --color-brand: #0ace26;
+  --color-primary: #0ace26;
+  --color-primary-bright: #6ff57f;
+  --color-on-primary: #031a07;
+  --color-background: #070907;
+  --color-on-background: #f4f6f4;
+  --color-surface: #0f130f;
+  --color-surface-bright: #171d17;
+  --color-outline: #263026;
+
+  --color-background-light: var(--color-background);
+  --color-background-dark: #070907;
+  --color-surface-container-low: #0c100c;
+  --color-surface-container: #0f130f;
+  --color-surface-container-high: #171d17;
+  --color-surface-container-highest: #1f271f;
+  --color-surface-variant: #1f271f;
+  --color-on-surface: #f4f6f4;
+  --color-on-surface-variant: #a3ada3;
+  --color-outline-variant: #263026;
+  --color-secondary-container: #0ace26;
+  --color-on-secondary-container: #031a07;
+
+  --color-surface-dark: #0f130f;
+  --color-surface-dark-lighter: #171d17;
+  --color-card-dark: #0f130f;
+  --color-border-dark: #263026;
+  --color-surface-border: #263026;
+
+  --font-sans: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anton), Impact, sans-serif;
+}
+
+/* Utilities for the hyphenated token names the screens use. */
+@layer utilities {
+  .bg-background { background-color: var(--color-background); }
+  .text-on-background { color: var(--color-on-background); }
+  .bg-background-dark { background-color: var(--color-background-dark); }
+  .bg-surface-dark { background-color: var(--color-surface-dark); }
+  .bg-surface-dark-lighter { background-color: var(--color-surface-dark-lighter); }
+  .border-surface-dark-lighter { border-color: var(--color-surface-dark-lighter); }
+  .border-surface-dark { border-color: var(--color-surface-dark); }
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
+}
+
+::selection {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* Icons (components/ui/Icon.tsx): Lucide SVGs sized by font size, so text-* utilities
+   size them. 24px unless a utility says otherwise. */
+.ui-icon {
+  font-size: 24px;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* Sign-in and other full-page screens. */
+.elevate-frame {
+  min-height: 100dvh;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(10, 206, 38, 0.12), transparent 60%),
+    var(--color-background);
+  color: var(--color-on-background);
+}

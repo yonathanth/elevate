@@ -1,0 +1,111 @@
+name: Deploy Elevate
+
+# One push to master deploys all three apps to the VPS. Each app is rebuilt only when its
+# folder changed since its last successful deploy; "Run workflow" by hand rebuilds all.
+#
+#   website  → pm2 "elevate-website"  port 3100  (elevate.gomoxie.app)
+#   admin    → pm2 "elevate-admin"    port 3101  (admin.elevate.gomoxie.app)
+#   backend  → pm2 "elevate-api"      port 4100  (api.elevate.gomoxie.app)
+#
+# Env files live only on the server (never in git): backend/.env,
+# admin/.env.production, website/.env.production. See deploy/README.md.
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: elevate-production
+  cancel-in-progress: false
+
+jobs:
+  deploy_production:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1
+        env:
+          FORCE_ALL: ${{ github.event_name == 'workflow_dispatch' }}
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          envs: FORCE_ALL
+          command_timeout: 30m
+          script: |
+            set -e
+
+            mkdir -p ~/apps/elevate
+            cd ~/apps/elevate
+
+            if [ -d ".git" ]; then
+              echo "Pulling latest changes..."
+              git fetch origin master
+              git reset --hard origin/master
+            else
+              echo "Cloning repository..."
+              git clone -b master https://github.com/yonathanth/elevate.git .
+            fi
+
+            # True when an app's folder changed since its last successful deploy
+            # (or it was never deployed, or a manual run asked for everything).
+            needs_deploy() {
+              last=$(cat ".deployed-$1" 2>/dev/null || true)
+              [ "$FORCE_ALL" = "true" ] && return 0
+              [ -z "$last" ] && return 0
+              ! git diff --quiet "$last" HEAD -- "$1/" 2>/dev/null
+            }
+
+            # Restart a pm2 process, or start it the first time: pm2_up <name> <script> [args...]
+            pm2_up() {
+              name=$1; script=$2; shift 2
+              if pm2 describe "$name" > /dev/null 2>&1; then
+                pm2 restart "$name" --update-env
+              else
+                pm2 start "$script" --name "$name" -- "$@"
+              fi
+            }
+
+            if needs_deploy backend; then
+              echo "=== API ==="
+              cd backend
+              npm ci
+              npm run build
+              npm run migration:run
+              pm2_up elevate-api dist/main.js
+              cd ..
+              git rev-parse HEAD > .deployed-backend
+            else
+              echo "API unchanged, skipping"
+            fi
+
+            if needs_deploy admin; then
+              echo "=== Admin ==="
+              cd admin
+              npm ci
+              npm run build
+              pm2_up elevate-admin node_modules/.bin/next start -p 3101
+              cd ..
+              git rev-parse HEAD > .deployed-admin
+            else
+              echo "Admin unchanged, skipping"
+            fi
+
+            if needs_deploy website; then
+              echo "=== Website ==="
+              cd website
+              npm ci
+              npm run build
+              pm2_up elevate-website node_modules/.bin/next start -p 3100
+              cd ..
+              git rev-parse HEAD > .deployed-website
+            else
+              echo "Website unchanged, skipping"
+            fi
+
+            pm2 save
+            echo "Elevate deployed successfully!"

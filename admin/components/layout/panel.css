@@ -1,0 +1,102 @@
+/* Elevate management app: the public site's near-black and brand green, with glassy
+   surfaces. Remaps the theme tokens the existing screens are built on. */
+.elevate-panel {
+  --color-primary: #0ace26;
+  --color-primary-bright: #6ff57f;
+  --color-on-primary: #031a07;
+  --color-background: #070907;
+  --color-background-dark: #070907;
+  --color-surface: #0f130f;
+  --color-surface-dark: #0f130f;
+  --color-card-dark: #0f130f;
+  --color-surface-bright: #171d17;
+  --color-surface-dark-lighter: #171d17;
+  --color-surface-container-low: #0c100c;
+  --color-surface-container: #0f130f;
+  --color-surface-container-high: #171d17;
+  --color-surface-container-highest: #1f271f;
+  --color-surface-variant: #1f271f;
+  --color-on-surface: #f4f6f4;
+  --color-on-surface-variant: #a3ada3;
+  --color-outline: #263026;
+  --color-outline-variant: #263026;
+  --color-border-dark: #263026;
+  --color-surface-border: #263026;
+  --color-secondary-container: #0ace26;
+  --color-on-secondary-container: #031a07;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  min-height: 100dvh;
+  background:
+    radial-gradient(1200px 600px at 100% -10%, rgba(10, 206, 38, 0.07), transparent 60%),
+    var(--color-background-dark);
+  color: #f4f6f4;
+  font-family: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+.elevate-panel :is(.border-surface-dark-lighter, .border-white\/5) { border-color: #ffffff14; }
+.elevate-panel .divide-surface-dark-lighter > :not(:last-child) { border-color: #ffffff14; }
+.elevate-panel :is(.font-body, .font-headline) { font-family: inherit; }
+.elevate-panel h1 { font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
+.elevate-panel :is(h2, h3) { letter-spacing: -0.02em; }
+.elevate-panel :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid #6ff57f;
+  outline-offset: 3px;
+}
+.elevate-panel :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]), select, textarea) {
+  min-width: 0;
+  border-radius: 0.875rem;
+  border-color: #ffffff1f;
+  background-color: rgba(255, 255, 255, 0.04);
+}
+.elevate-panel :is(input, select, textarea):focus { border-color: #0ace26; }
+/* Primary actions use the website's green gradient pill. */
+.elevate-panel :is(button, a).bg-primary {
+  color: #031a07;
+  font-weight: 700;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #c8ffd0 0%, #6ff57f 28%, #22d93b 58%, #0ace26 78%, #07a51e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 24px -10px rgba(10, 206, 38, 0.6);
+}
+.elevate-panel :is(button, a).bg-primary:hover { filter: brightness(1.06); }
+.elevate-panel button:not(:disabled) { cursor: pointer; }
+.elevate-panel button:disabled { cursor: not-allowed; }
+/* Cards read as the website's glass panels. */
+.elevate-panel :is(.bg-surface-dark, .bg-card-dark) {
+  background-color: rgba(255, 255, 255, 0.035);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+}
+
+.portal-content { min-width: 0; width: 100%; }
+.portal-header { background: #070907e6; border-bottom: 1px solid #ffffff14; }
+.portal-sidebar { background: #0a0d0a; border-right: 1px solid #ffffff14; }
+.portal-brand { padding: 26px 24px 22px; }
+.portal-role { margin-top: 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #a3ada3; }
+.portal-nav-link { border: 1px solid transparent; border-radius: 999px; }
+.portal-nav-link[aria-current=page] { background: #0ace2614; border-color: #0ace2640; color: #e3ffe6; }
+.portal-nav-link[aria-current=page] .ui-icon { color: #6ff57f; }
+.portal-avatar { background: #0ace261a; color: #8dfa9a; border: 1px solid #0ace2633; }
+.portal-stat { border: 1px solid #ffffff14; transition: border-color 180ms; }
+.portal-stat:hover { border-color: #0ace2640; }
+.portal-table thead { background: #ffffff04; }
+.portal-table th { color: #a3ada3; font-weight: 600; letter-spacing: 0.06em; }
+
+/* Big numbers in the display face, like the website's headlines. */
+.elevate-display { font-family: var(--font-anton), Impact, sans-serif; letter-spacing: 0.02em; font-weight: 400; }
+
+html:has(.elevate-panel)::-webkit-scrollbar,
+body:has(.elevate-panel)::-webkit-scrollbar,
+.elevate-panel ::-webkit-scrollbar { width: 8px; height: 8px; }
+html:has(.elevate-panel)::-webkit-scrollbar-track,
+body:has(.elevate-panel)::-webkit-scrollbar-track,
+.elevate-panel ::-webkit-scrollbar-track { background: #070907; }
+html:has(.elevate-panel)::-webkit-scrollbar-thumb,
+body:has(.elevate-panel)::-webkit-scrollbar-thumb,
+.elevate-panel ::-webkit-scrollbar-thumb { background: #263026; border: 2px solid #070907; border-radius: 999px; }
+.elevate-panel ::-webkit-scrollbar-thumb:hover { background: #0ace26; }
+@media (prefers-reduced-motion: reduce) {
+  .elevate-panel *, .elevate-panel *::before, .elevate-panel *::after { scroll-behavior: auto; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

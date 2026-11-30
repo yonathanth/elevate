@@ -1,0 +1,29 @@
+import { normalizePhone } from './phone';
+
+describe('normalizePhone', () => {
+  it.each([
+    ['0911223344', '+251911223344'],
+    ['911223344', '+251911223344'],
+    ['251911223344', '+251911223344'],
+    ['+251911223344', '+251911223344'],
+    ['00251911223344', '+251911223344'],
+    ['+251 91 122 3344', '+251911223344'],
+    ['091-122-3344', '+251911223344'],
+    ['0711223344', '+251711223344'],
+  ])('normalises %s', (input, expected) => {
+    expect(normalizePhone(input)).toBe(expected);
+  });
+
+  it.each([
+    null,
+    undefined,
+    '',
+    '12345',
+    '0111223344',
+    '+1 555 123 4567',
+    'abc0911223344',
+    '09112233445',
+  ])('rejects %s', (input) => {
+    expect(normalizePhone(input as string | null)).toBeNull();
+  });
+});
