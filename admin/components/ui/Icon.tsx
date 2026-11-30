@@ -8,6 +8,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   BadgeCheck,
+  Ban,
   Banknote,
   Bell,
   BellOff,
@@ -93,6 +94,7 @@ import {
   Warehouse,
   X,
   Zap,
+  Lock,
 } from 'lucide-react';
 
 /**
@@ -113,6 +115,7 @@ const ICONS: Record<string, LucideIcon> = {
   arrow_downward: ArrowDown,
   arrow_upward: ArrowUp,
   badge: IdCard,
+  block: Ban,
   bloodtype: Droplet,
   bolt: Zap,
   cake: Cake,
@@ -157,6 +160,7 @@ const ICONS: Record<string, LucideIcon> = {
   key: KeyRound,
   label: Tag,
   local_drink: GlassWater,
+  lock: Lock,
   login: LogIn,
   logout: LogOut,
   manage_accounts: UserCog,

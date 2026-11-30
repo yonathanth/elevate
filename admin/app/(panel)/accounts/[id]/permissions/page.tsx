@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import Icon from '@/components/ui/Icon';
 import { useParams } from 'next/navigation';
 import { accountsApi, AccountPermissions, AccountPermissionRow, ApiError } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/roles';
@@ -112,7 +113,7 @@ export default function AccountPermissionsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <Link href="/accounts" className="text-white/60 hover:text-white text-sm inline-flex items-center gap-1">
-            <span className="material-symbols-outlined text-base">arrow_back</span>
+            <Icon name="arrow_back" className="text-base" />
             Accounts
           </Link>
           <h1 className="text-white text-2xl font-bold mt-2">
@@ -222,7 +223,7 @@ export default function AccountPermissionsPage() {
                             result ? 'text-emerald-400' : 'text-white/40'
                           }`}
                         >
-                          <span className="material-symbols-outlined text-base">{result ? 'check_circle' : 'block'}</span>
+                          <Icon name={result ? 'check_circle' : 'block'} className="text-base" />
                           {result ? 'Allowed' : 'Not allowed'}
                         </span>
                       </td>
