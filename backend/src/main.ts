@@ -4,6 +4,13 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import * as bodyParser from 'body-parser';
 
+/** The browser apps that always call this API. */
+const ELEVATE_ORIGINS = [
+  'https://elevateplc.com',
+  'https://www.elevateplc.com',
+  'https://admin.elevateplc.com',
+];
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
@@ -11,11 +18,14 @@ async function bootstrap() {
   app.use(bodyParser.json({ limit: '50mb' }));
   app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
 
-  // CORS: the website and management app origins (comma-separated CORS_ORIGINS), or any
-  // origin when unset (local development). The desktop app does not use CORS.
-  const corsOrigins = (process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  // CORS: the elevateplc.com website and management app, always, plus any extra origins
+  // in CORS_ORIGINS (comma-separated). Any origin is allowed only outside production
+  // with no CORS_ORIGINS set (local development). The desktop app does not use CORS.
+  const extraOrigins = (process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  const isProduction = process.env.NODE_ENV === 'production';
+  const corsOrigins = [...new Set([...ELEVATE_ORIGINS, ...extraOrigins])];
   app.enableCors({
-    origin: corsOrigins.length ? corsOrigins : true,
+    origin: !isProduction && extraOrigins.length === 0 ? true : corsOrigins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key'],
   });

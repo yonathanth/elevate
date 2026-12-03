@@ -1,7 +1,7 @@
 # CLAUDE.md — Elevate Management App
 
 Next.js app for Elevate Gym's management: sign-in at `/`, then the panel (`app/(panel)`).
-Talks to `../backend` (`NEXT_PUBLIC_API_URL`). Only admins and supervisors sign in; accounts are
+Talks to `../backend`: always https://api.elevateplc.com in production (`lib/site.ts`); `NEXT_PUBLIC_API_URL` only in development. Only admins and supervisors sign in; accounts are
 created by an admin under Accounts. No member/trainer portals, payroll or online payments.
 
 - Theme follows the public website (`../website`): near-black `#070907`, brand green `#0ace26` and its

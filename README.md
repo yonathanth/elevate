@@ -2,7 +2,7 @@
 
 | Folder | What | Dev |
 | --- | --- | --- |
-| `website/` | Public site. The Join form records a lead through the API; the footer links staff to the management app. | `npm run dev` (port 3000) |
+| `website/` | Public site. The Join form records a lead through the API. | `npm run dev` (port 3000) |
 | `admin/` | Management app: sign-in, then the dashboard. Admin and supervisor accounts only, created by an admin. | `npm run dev` (port 3001) |
 | `backend/` | NestJS API: desktop sync (one-way), management API, public registration. | `npm run start:dev` (port 43130) |
 

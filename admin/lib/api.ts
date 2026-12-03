@@ -1,8 +1,9 @@
 // API Client with typed responses for Gym API
-// TODO: domain not decided yet. Set NEXT_PUBLIC_API_URL at build time.
+// The API address lives in lib/site: always https://api.elevateplc.com in production.
 import type { Role } from './roles';
+import { API_URL } from './site';
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:43130').replace(/\/+$/, '');
+export { API_URL };
 
 // Types based on gym-api DTOs
 export interface AdminProfile {

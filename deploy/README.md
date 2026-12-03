@@ -43,28 +43,16 @@ Thrive keeps 3000 and 4000; nginx routes each domain to its port.
    NODE_ENV=production
    API_KEY_SECRET=<long random string; the desktop app's API key>
    JWT_SECRET=<another long random string>
-   CORS_ORIGINS=https://elevateplc.com,https://www.elevateplc.com,https://admin.elevateplc.com
    ADMIN_EMAIL=<first admin's email>
    ADMIN_PASSWORD=<temporary; changed at first sign-in>
    APP_TIMEZONE=Africa/Addis_Ababa
    ```
 
-   Generate random strings with `openssl rand -hex 32`. Then the two front ends:
+   Generate random strings with `openssl rand -hex 32`. The API always allows the
+   elevateplc.com website and admin origins; `CORS_ORIGINS` only adds extra ones.
 
-   ```bash
-   cat > admin/.env.production <<'EOF'
-   NEXT_PUBLIC_API_URL=https://api.elevateplc.com
-   NEXT_PUBLIC_WEBSITE_URL=https://elevateplc.com
-   EOF
-
-   cat > website/.env.production <<'EOF'
-   ELEVATE_API_URL=https://api.elevateplc.com
-   NEXT_PUBLIC_ADMIN_URL=https://admin.elevateplc.com
-   EOF
-   ```
-
-   `NEXT_PUBLIC_*` values are built into the admin app and website, so rebuild them
-   (Actions → Deploy Elevate → Run workflow) after changing those values.
+   The admin app and website need no env files: production builds always use
+   `https://api.elevateplc.com` (and the admin app links to `https://elevateplc.com`).
 
 5. **nginx + HTTPS.** Once DNS points at the VPS:
 
@@ -96,9 +84,9 @@ For a VPS already running on the old addresses:
    sudo certbot --nginx -d elevateplc.com -d www.elevateplc.com -d admin.elevateplc.com -d api.elevateplc.com
    ```
 
-3. Update the URLs in `backend/.env` (`CORS_ORIGINS`), `admin/.env.production` and
-   `website/.env.production` as in step 4, then `pm2 restart elevate-api --update-env` and
-   rebuild the front ends (Actions → Deploy Elevate → Run workflow).
+3. Deploy (push to `master`, or Actions → Deploy Elevate → Run workflow). The new builds
+   use elevateplc.com whatever the old env files say; you can delete
+   `admin/.env.production` and `website/.env.production` on the server.
 4. Change the desktop app's sync address to `https://api.elevateplc.com`.
 
 Meanwhile the old website and admin addresses redirect to the new ones, and the old API

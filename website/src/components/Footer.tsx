@@ -3,7 +3,6 @@ import { NAV } from "@/lib/nav";
 import { ADDRESS } from "@/lib/contact";
 import SocialLinks from "./SocialLinks";
 import CurrentYear from "./CurrentYear";
-import { ADMIN_URL } from "@/lib/links";
 
 export default function Footer() {
   return (
@@ -37,10 +36,6 @@ export default function Footer() {
         </p>
         <p>
           {ADDRESS.lines[0]}, {ADDRESS.lines[1].split(",")[0]}
-          <span aria-hidden className="mx-2 text-white/20">·</span>
-          <a href={ADMIN_URL} className="transition-colors hover:text-brand">
-            Staff login
-          </a>
         </p>
       </div>
     </footer>

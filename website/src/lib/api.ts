@@ -1,12 +1,17 @@
 /**
  * The Elevate API, called from the server only (server actions and server components;
- * the browser never talks to it from the public site). Set ELEVATE_API_URL, e.g.
- * https://api.elevateplc.com.
+ * the browser never talks to it from the public site). Production always uses
+ * https://api.elevateplc.com, so a stale env file on the server can't point it elsewhere;
+ * ELEVATE_API_URL only changes it in development.
  */
 import { cacheLife } from "next/cache";
 import { SAMPLE_CLASSES, type GymClass } from "./schedule";
 
-const API_URL = (process.env.ELEVATE_API_URL || "http://localhost:43130").replace(/\/+$/, "");
+const API_URL = (
+  process.env.NODE_ENV === "production"
+    ? "https://api.elevateplc.com"
+    : process.env.ELEVATE_API_URL || "http://localhost:43130"
+).replace(/\/+$/, "");
 
 /**
  * The weekly class timetable (the desktop app's main schedule). Cached for a few
