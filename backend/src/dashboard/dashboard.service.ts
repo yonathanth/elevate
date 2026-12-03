@@ -5,7 +5,7 @@ import { Member } from '../entities/member.entity';
 import { Service } from '../entities/service.entity';
 import { Attendance } from '../entities/attendance.entity';
 import { Transaction } from '../entities/transaction.entity';
-import { paidIncome, revenueSource } from '../common/finance';
+import { REVERSED_PAYMENT_JOIN, revenueRow, revenueSource, signedRevenue } from '../common/finance';
 import { addDays, gymDay, gymDayStart, gymMonthStart } from '../common/gym-time';
 import {
   DashboardOverviewDto,
@@ -60,14 +60,14 @@ export class DashboardService {
     // Get revenue
     const totalRevenueResult = await this.transactionRepository
       .createQueryBuilder('t')
-      .select('SUM(t.amount)', 'total')
-      .where(paidIncome('t'))
+      .select(`SUM(${signedRevenue('t')})`, 'total')
+      .where(revenueRow('t'))
       .getRawOne();
 
     const revenueThisMonthResult = await this.transactionRepository
       .createQueryBuilder('t')
-      .select('SUM(t.amount)', 'total')
-      .where(paidIncome('t'))
+      .select(`SUM(${signedRevenue('t')})`, 'total')
+      .where(revenueRow('t'))
       .andWhere('t.transactionDate >= :startOfMonth', { startOfMonth })
       .getRawOne();
 
@@ -93,16 +93,16 @@ export class DashboardService {
     // This month revenue
     const thisMonthResult = await this.transactionRepository
       .createQueryBuilder('t')
-      .select('SUM(t.amount)', 'total')
-      .where(paidIncome('t'))
+      .select(`SUM(${signedRevenue('t')})`, 'total')
+      .where(revenueRow('t'))
       .andWhere('t.transactionDate >= :start', { start: startOfMonth })
       .getRawOne();
 
     // Last month revenue
     const lastMonthResult = await this.transactionRepository
       .createQueryBuilder('t')
-      .select('SUM(t.amount)', 'total')
-      .where(paidIncome('t'))
+      .select(`SUM(${signedRevenue('t')})`, 'total')
+      .where(revenueRow('t'))
       .andWhere('t.transactionDate >= :start', { start: startOfLastMonth })
       .andWhere('t.transactionDate < :end', { end: startOfMonth })
       .getRawOne();
@@ -110,8 +110,8 @@ export class DashboardService {
     // This year revenue
     const thisYearResult = await this.transactionRepository
       .createQueryBuilder('t')
-      .select('SUM(t.amount)', 'total')
-      .where(paidIncome('t'))
+      .select(`SUM(${signedRevenue('t')})`, 'total')
+      .where(revenueRow('t'))
       .andWhere('t.transactionDate >= :start', { start: startOfYear })
       .getRawOne();
 
@@ -133,8 +133,8 @@ export class DashboardService {
 
       const result = await this.transactionRepository
         .createQueryBuilder('t')
-        .select('SUM(t.amount)', 'total')
-        .where(paidIncome('t'))
+        .select(`SUM(${signedRevenue('t')})`, 'total')
+        .where(revenueRow('t'))
         .andWhere('t.transactionDate >= :date', { date })
         .andWhere('t.transactionDate < :nextDate', { nextDate })
         .getRawOne();
@@ -153,8 +153,8 @@ export class DashboardService {
 
       const result = await this.transactionRepository
         .createQueryBuilder('t')
-        .select('SUM(t.amount)', 'total')
-        .where(paidIncome('t'))
+        .select(`SUM(${signedRevenue('t')})`, 'total')
+        .where(revenueRow('t'))
         .andWhere('t.transactionDate >= :start', { start: monthStart })
         .andWhere('t.transactionDate < :end', { end: monthEnd })
         .getRawOne();
@@ -165,14 +165,15 @@ export class DashboardService {
       });
     }
 
-    // Revenue by source (this month): add-ons and drop-ins by what was sold,
-    // memberships by their category, as on the desktop dashboard.
+    // Revenue by source (this month), net of reversals: add-ons and drop-ins by what was
+    // sold, memberships by their category; a reversal comes out of its original's source.
     const categoryRevenue = await this.transactionRepository
       .createQueryBuilder('t')
+      .leftJoin(Transaction, 'o', REVERSED_PAYMENT_JOIN('t', 'o'))
       .leftJoin('t.service', 's')
-      .select(revenueSource('t', 's'), 'category')
-      .addSelect('SUM(t.amount)', 'revenue')
-      .where(paidIncome('t'))
+      .select(revenueSource('t', 's', 'o'), 'category')
+      .addSelect(`SUM(${signedRevenue('t')})`, 'revenue')
+      .where(revenueRow('t'))
       .andWhere('t.transactionDate >= :start', { start: startOfMonth })
       .groupBy('1')
       .orderBy('revenue', 'DESC')

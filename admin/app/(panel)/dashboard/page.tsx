@@ -157,7 +157,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-white font-semibold">Revenue Overview</h2>
-              <p className="text-white/40 text-sm">Monthly revenue breakdown</p>
+              <p className="text-white/40 text-sm">By month, net of refunds</p>
             </div>
             <div className="text-right">
               <p className="text-white text-2xl font-bold">

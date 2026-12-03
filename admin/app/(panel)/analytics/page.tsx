@@ -209,6 +209,7 @@ function Kpi({
   now,
   before,
   upIsGood,
+  note,
   onClick,
 }: {
   label: string;
@@ -216,6 +217,8 @@ function Kpi({
   now: number;
   before: number;
   upIsGood?: boolean;
+  /** A small line under the value, e.g. how a net figure was reached. */
+  note?: string;
   onClick?: () => void;
 }) {
   const body = (
@@ -225,6 +228,7 @@ function Kpi({
         {onClick && <Icon name="chevron_right" className="text-base text-white/30" />}
       </span>
       <span className="block text-white text-xl sm:text-2xl font-semibold tracking-tight tabular-nums truncate my-1">{value}</span>
+      {note && <span className="block -mt-0.5 mb-1 truncate text-xs text-white/45 tabular-nums">{note}</span>}
       <Delta now={now} before={before} upIsGood={upIsGood} />
     </>
   );
@@ -459,7 +463,7 @@ function BarList({
               </span>
             </span>
             <span className="mt-1.5 block h-1.5 rounded-full bg-white/[0.06]">
-              <span className="block h-full rounded-full" style={{ width: `${(it.value / max) * 100}%`, background: MARK }} />
+              <span className="block h-full rounded-full" style={{ width: `${Math.max(0, (it.value / max) * 100)}%`, background: MARK }} />
             </span>
           </>
         );
@@ -612,7 +616,7 @@ function OverviewTab({ data, onOpen }: { data: AnalyticsDashboard; onOpen: (t: T
   return (
     <>
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
-        <Kpi label="Revenue" value={etb(cur.revenue)} now={cur.revenue} before={prev.revenue} onClick={() => onOpen('revenue')} />
+        <Kpi label="Revenue" value={etb(cur.revenue)} now={cur.revenue} before={prev.revenue} note={revenueNote(cur)} onClick={() => onOpen('revenue')} />
         <Kpi label="New members" value={compact(cur.new_members)} now={cur.new_members} before={prev.new_members} onClick={() => onOpen('members')} />
         <Kpi label="Renewals" value={compact(cur.renewals)} now={cur.renewals} before={prev.renewals} onClick={() => onOpen('members')} />
         <Kpi label="Check-ins" value={compact(cur.checkins)} now={cur.checkins} before={prev.checkins} onClick={() => onOpen('attendance')} />
@@ -659,13 +663,20 @@ function OverviewTab({ data, onOpen }: { data: AnalyticsDashboard; onOpen: (t: T
   );
 }
 
+/** "Gross 1,712,100 · Reversed −13,500", only when something was reversed. */
+function revenueNote(t: AnalyticsDashboard['current']): string | undefined {
+  if (!t.revenue_reversed) return undefined;
+  const n = (v: number) => Math.round(v).toLocaleString();
+  return `Gross ${n(t.revenue_gross)} · Reversed −${n(t.revenue_reversed)}`;
+}
+
 function RevenueTab({ data }: { data: AnalyticsDashboard }) {
   const cur = data.current;
   const prev = data.previous;
   return (
     <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi label="Revenue" value={etb(cur.revenue)} now={cur.revenue} before={prev.revenue} />
+        <Kpi label="Revenue" value={etb(cur.revenue)} now={cur.revenue} before={prev.revenue} note={revenueNote(cur)} />
         <Kpi label="Renewals" value={compact(cur.renewals)} now={cur.renewals} before={prev.renewals} />
         <Kpi label="Add-on sales" value={compact(cur.addon_sales)} now={cur.addon_sales} before={prev.addon_sales} />
         <Kpi label="Drop-ins" value={compact(cur.dropins)} now={cur.dropins} before={prev.dropins} />
@@ -675,11 +686,11 @@ function RevenueTab({ data }: { data: AnalyticsDashboard }) {
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <SectionTitle title="By source" sub="Paid income only" />
+          <SectionTitle title="By source" sub="Net of refunds" />
           <BarList items={data.revenue_by_source} format={etb} empty="No income in this period." />
         </Card>
         <Card>
-          <SectionTitle title="By payment method" />
+          <SectionTitle title="By payment method" sub="Net of refunds" />
           <BarList items={data.revenue_by_method} format={etb} empty="No income in this period." />
         </Card>
       </div>

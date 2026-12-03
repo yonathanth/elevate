@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { revenueRowRaw, signedRevenueRaw } from '../common/finance';
 
 /**
  * The Analytics page: the desktop's Analytics dashboard (src-tauri/src/service/dashboard.rs)
@@ -11,6 +12,8 @@ import { DataSource } from 'typeorm';
  * - Soft-deleted rows (deleted on the desktop, kept here as tombstones) never count.
  * - Money also honours the website's "Count finances from" date, as every other money
  *   figure on the website does.
+ * - Revenue is net: paid income minus income reversals (refunds), each reversal on the
+ *   day it was made (common/finance.ts). The desktop dashboard shows paid income only.
  * - Packages are identified by their desktop id (serviceLocalId), as the desktop does, so
  *   a package's count and the list behind it always agree.
  */
@@ -36,6 +39,14 @@ const PAID_INCOME = `t."deletedAt" IS NULL AND t."transactionType" = 'income'
   AND COALESCE(t."paymentStatus", 'paid') NOT IN ('cancelled', 'refunded', 'pending')
   AND t."transactionDate" >= ${FINANCE_SINCE}`;
 
+/** Net revenue rows: paid income and income reversals; sum SIGNED over them. */
+const REVENUE = `t."deletedAt" IS NULL AND ${revenueRowRaw('t')}`;
+const SIGNED = signedRevenueRaw('t');
+
+/** For a reversal, the payment it reverses: what it was for when the reversal lacks it. */
+const ORIGINAL_JOIN = `LEFT JOIN "transaction" o ON t."transactionType" = 'negative_return'
+  AND o."localId" = t."referenceTransactionId" AND o."deletedAt" IS NULL`;
+
 /** The desktop's income category of a transaction, by its desktop id. */
 const INCOME_CATEGORY_JOIN = `LEFT JOIN sync_record ic ON ic.entity = 'income_category'
   AND ic."localId" = t."incomeCategoryId" AND ic."deletedAt" IS NULL`;
@@ -60,7 +71,12 @@ const MAS_END = recordTs(`mas.data->>'end_date'`);
 const MAS_NOT_FROZEN = `COALESCE(NULLIF(mas.data->>'frozen', ''), '0') IN ('0', 'false')`;
 
 export interface AnalyticsTotals {
+  /** Net: paid income minus income reversals. */
   revenue: number;
+  /** Paid income before reversals. */
+  revenue_gross: number;
+  /** Income reversals (refunds), as a positive amount. */
+  revenue_reversed: number;
   new_members: number;
   checkins: number;
   renewals: number;
@@ -203,8 +219,12 @@ export class AnalyticsService {
   private async totals(from: string, to: string): Promise<AnalyticsTotals> {
     const [r] = await this.q(
       `SELECT
+        (SELECT COALESCE(SUM(${SIGNED}), 0) FROM "transaction" t
+          WHERE ${REVENUE} AND ${IN_RANGE('t."transactionDate"')}) AS revenue,
         (SELECT COALESCE(SUM(t.amount), 0) FROM "transaction" t
-          WHERE ${PAID_INCOME} AND ${IN_RANGE('t."transactionDate"')}) AS revenue,
+          WHERE ${REVENUE} AND t."transactionType" = 'income' AND ${IN_RANGE('t."transactionDate"')}) AS revenue_gross,
+        (SELECT COALESCE(SUM(t.amount), 0) FROM "transaction" t
+          WHERE ${REVENUE} AND t."transactionType" = 'negative_return' AND ${IN_RANGE('t."transactionDate"')}) AS revenue_reversed,
         (SELECT COUNT(*) FROM member m
           WHERE m."deletedAt" IS NULL AND ${IN_RANGE(JOINED)}) AS new_members,
         (SELECT COUNT(*) FROM attendance a
@@ -223,6 +243,8 @@ export class AnalyticsService {
     );
     return {
       revenue: num(r.revenue),
+      revenue_gross: num(r.revenue_gross),
+      revenue_reversed: num(r.revenue_reversed),
       new_members: num(r.new_members),
       checkins: num(r.checkins),
       renewals: num(r.renewals),
@@ -308,8 +330,8 @@ export class AnalyticsService {
               AND ${MAS_NOT_FROZEN} AND ${MAS_END} > now()) AS active_addons`,
       ),
       this.q<{ d: string; v: string }>(
-        `SELECT to_char(${day('t."transactionDate"')}, 'YYYY-MM-DD') d, SUM(t.amount) v
-           FROM "transaction" t WHERE ${PAID_INCOME} AND ${IN_RANGE('t."transactionDate"')}
+        `SELECT to_char(${day('t."transactionDate"')}, 'YYYY-MM-DD') d, SUM(${SIGNED}) v
+           FROM "transaction" t WHERE ${REVENUE} AND ${IN_RANGE('t."transactionDate"')}
           GROUP BY 1 ORDER BY 1`,
         f,
         t,
@@ -329,23 +351,27 @@ export class AnalyticsService {
         t,
       ),
       // Add-ons, drop-ins and inventory by what was sold, since their payments sit under
-      // the general Subscription/Renewal categories; the rest by income category.
+      // the general Subscription/Renewal categories; the rest by income category. A
+      // reversal comes out of its original payment's source.
       this.q<{ label: string; v: string }>(
-        `SELECT CASE WHEN t."stockCountLocalId" IS NOT NULL THEN 'Inventory'
-                     WHEN t."additionalServiceLocalId" IS NOT NULL THEN 'Add-ons'
-                     WHEN t."usageServiceLocalId" IS NOT NULL THEN 'Drop-ins'
-                     ELSE COALESCE(ic.data->>'name', 'Other') END AS label,
-                SUM(t.amount) v
-           FROM "transaction" t ${INCOME_CATEGORY_JOIN}
-          WHERE ${PAID_INCOME} AND ${IN_RANGE('t."transactionDate"')}
+        `SELECT CASE WHEN COALESCE(t."stockCountLocalId", o."stockCountLocalId") IS NOT NULL THEN 'Inventory'
+                     WHEN COALESCE(t."additionalServiceLocalId", o."additionalServiceLocalId") IS NOT NULL THEN 'Add-ons'
+                     WHEN COALESCE(t."usageServiceLocalId", o."usageServiceLocalId") IS NOT NULL THEN 'Drop-ins'
+                     ELSE COALESCE(ric.data->>'name', 'Other') END AS label,
+                SUM(${SIGNED}) v
+           FROM "transaction" t ${ORIGINAL_JOIN}
+           LEFT JOIN sync_record ric ON ric.entity = 'income_category' AND ric."deletedAt" IS NULL
+                AND ric."localId" = COALESCE(t."incomeCategoryId", o."incomeCategoryId")
+          WHERE ${REVENUE} AND ${IN_RANGE('t."transactionDate"')}
           GROUP BY 1 ORDER BY 2 DESC`,
         f,
         t,
       ),
       this.q<{ label: string; v: string }>(
-        `SELECT COALESCE(pm.name, 'Unspecified') AS label, SUM(t.amount) v
-           FROM "transaction" t LEFT JOIN payment_method pm ON pm."localId" = t."paymentMethodId"
-          WHERE ${PAID_INCOME} AND ${IN_RANGE('t."transactionDate"')}
+        `SELECT COALESCE(pm.name, 'Unspecified') AS label, SUM(${SIGNED}) v
+           FROM "transaction" t ${ORIGINAL_JOIN}
+           LEFT JOIN payment_method pm ON pm."localId" = COALESCE(t."paymentMethodId", o."paymentMethodId")
+          WHERE ${REVENUE} AND ${IN_RANGE('t."transactionDate"')}
           GROUP BY 1 ORDER BY 2 DESC`,
         f,
         t,

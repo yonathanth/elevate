@@ -532,7 +532,12 @@ export const authApi = {
 // Dashboard API
 /** Period totals on the Analytics page; `previous` holds the same for the period before. */
 export interface AnalyticsTotals {
+  /** Net: paid income minus income reversals (refunds). */
   revenue: number;
+  /** Paid income before reversals. */
+  revenue_gross: number;
+  /** Income reversals in the period, as a positive amount. */
+  revenue_reversed: number;
   new_members: number;
   checkins: number;
   renewals: number;
