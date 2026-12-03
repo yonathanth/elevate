@@ -23,6 +23,7 @@ import { AccountPermissionsController } from '../accounts/account-permissions.co
 import { AccountPermissionsService } from '../accounts/account-permissions.service';
 import { DashboardController } from '../dashboard/dashboard.controller';
 import { DashboardService } from '../dashboard/dashboard.service';
+import { AnalyticsService } from '../dashboard/analytics.service';
 
 const SECRET = 'test-secret';
 const PASSWORD = 'password1';
@@ -131,6 +132,13 @@ describe('RBAC over HTTP', () => {
               averageDailyAttendance: 25,
             }),
             getRevenue: async () => ({ thisMonth: 9000 }),
+          },
+        },
+        {
+          provide: AnalyticsService,
+          useValue: {
+            dashboard: async (_f: string, _t: string, showContact: boolean) => ({ showContact }),
+            people: async () => ({ total: 0, events: 0, page: 1, page_size: 20, items: [] }),
           },
         },
         { provide: ConfigService, useValue: { get: () => SECRET } },
@@ -282,6 +290,16 @@ describe('RBAC over HTTP', () => {
       expect(supervisor.body.totalMembers).toBeNull();
       expect(supervisor.body.attendanceToday).toBeDefined();
       await get('/api/dashboard/revenue', 2).expect(403);
+    });
+
+    it('keeps Analytics behind dashboard.business', async () => {
+      const admin = await get('/api/dashboard/analytics?from=2026-11-01&to=2026-11-30', 1).expect(200);
+      expect(admin.body.showContact).toBe(true);
+      await get('/api/dashboard/analytics?from=2026-11-01&to=2026-11-30', 2).expect(403);
+      await get('/api/dashboard/analytics/people?kind=new&from=2026-11-01&to=2026-11-30', 2).expect(403);
+      await get('/api/dashboard/analytics/people?kind=new&from=2026-11-01&to=2026-11-30', 1).expect(200);
+      await get('/api/dashboard/analytics/people?kind=everyone&from=2026-11-01&to=2026-11-30', 1).expect(400);
+      await get('/api/dashboard/analytics/people?kind=new&from=2026-11-01&to=2026-11-30&plan=x', 1).expect(400);
     });
 
     it('applies a grant and a deny on the very next request', async () => {

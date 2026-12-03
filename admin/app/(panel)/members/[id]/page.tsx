@@ -431,7 +431,7 @@ export default function MemberDetailPage({ params }: Props) {
         <div className="space-y-6">
           {!details ? (
             <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-8 text-center text-white/40">
-              History is not available yet. It appears once the desktop app has synced with this version of the website.
+              No history yet. It appears after the next desktop sync.
             </div>
           ) : (
             <>

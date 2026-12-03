@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThanOrEqual, Between, LessThan } from 'typeorm';
+import { Repository, MoreThanOrEqual, Between, LessThan, And } from 'typeorm';
 import { Member } from '../entities/member.entity';
 import { Service } from '../entities/service.entity';
 import { Attendance } from '../entities/attendance.entity';
 import { Transaction } from '../entities/transaction.entity';
 import { paidIncome, revenueSource } from '../common/finance';
+import { addDays, gymDay, gymDayStart, gymMonthStart } from '../common/gym-time';
 import {
   DashboardOverviewDto,
   RevenueBreakdownDto,
@@ -27,13 +28,12 @@ export class DashboardService {
   ) {}
 
   async getOverview(): Promise<DashboardOverviewDto> {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thirtyDaysAgo = new Date(today);
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    // The gym's day and month (common/gym-time), whatever the server's zone is.
+    const day = gymDay();
+    const today = gymDayStart(day);
+    const tomorrow = gymDayStart(addDays(day, 1));
+    const startOfMonth = gymMonthStart();
+    const thirtyDaysAgo = gymDayStart(addDays(day, -30));
 
     const [
       totalMembers,
@@ -84,11 +84,11 @@ export class DashboardService {
   }
 
   async getRevenue(): Promise<RevenueBreakdownDto> {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const startOfYear = new Date(now.getFullYear(), 0, 1);
+    const day = gymDay();
+    const today = gymDayStart(day);
+    const startOfMonth = gymMonthStart();
+    const startOfLastMonth = gymMonthStart(1);
+    const startOfYear = gymDayStart(`${day.slice(0, 4)}-01-01`);
 
     // This month revenue
     const thisMonthResult = await this.transactionRepository
@@ -127,10 +127,9 @@ export class DashboardService {
     // Last 7 days breakdown
     const last7Days: { date: string; revenue: number }[] = [];
     for (let i = 0; i < 7; i++) {
-      const date = new Date(today);
-      date.setDate(date.getDate() - i);
-      const nextDate = new Date(date);
-      nextDate.setDate(nextDate.getDate() + 1);
+      const label = addDays(day, -i);
+      const date = gymDayStart(label);
+      const nextDate = gymDayStart(addDays(label, 1));
 
       const result = await this.transactionRepository
         .createQueryBuilder('t')
@@ -141,7 +140,7 @@ export class DashboardService {
         .getRawOne();
 
       last7Days.push({
-        date: date.toISOString().split('T')[0],
+        date: label,
         revenue: parseFloat(result?.total || '0'),
       });
     }
@@ -149,8 +148,8 @@ export class DashboardService {
     // Monthly breakdown (last 6 months)
     const byMonth: { month: string; revenue: number }[] = [];
     for (let i = 0; i < 6; i++) {
-      const monthStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const monthEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      const monthStart = gymMonthStart(i);
+      const monthEnd = gymMonthStart(i - 1);
 
       const result = await this.transactionRepository
         .createQueryBuilder('t')
@@ -161,7 +160,7 @@ export class DashboardService {
         .getRawOne();
 
       byMonth.push({
-        month: monthStart.toISOString().slice(0, 7),
+        month: gymDay(monthStart).slice(0, 7),
         revenue: parseFloat(result?.total || '0'),
       });
     }
@@ -196,18 +195,15 @@ export class DashboardService {
   }
 
   async getAttendanceTrends(): Promise<AttendanceTrendsDto> {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const startOfWeek = new Date(today);
-    startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thirtyDaysAgo = new Date(today);
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const day = gymDay();
+    const today = gymDayStart(day);
+    const tomorrow = gymDayStart(addDays(day, 1));
+    const startOfWeek = gymDayStart(addDays(day, -new Date(`${day}T00:00:00Z`).getUTCDay()));
+    const startOfMonth = gymMonthStart();
+    const thirtyDaysAgo = gymDayStart(addDays(day, -30));
 
     const [todayCount, thisWeek, thisMonth, last30DaysTotal] = await Promise.all([
-      this.attendanceRepository.count({ where: { date: Between(today, tomorrow) } }),
+      this.attendanceRepository.count({ where: { date: And(MoreThanOrEqual(today), LessThan(tomorrow)) } }),
       this.attendanceRepository.count({ where: { date: MoreThanOrEqual(startOfWeek) } }),
       this.attendanceRepository.count({ where: { date: MoreThanOrEqual(startOfMonth) } }),
       this.attendanceRepository.count({ where: { date: MoreThanOrEqual(thirtyDaysAgo) } }),
@@ -216,21 +212,14 @@ export class DashboardService {
     // Last 30 days breakdown
     const last30Days: { date: string; count: number }[] = [];
     for (let i = 0; i < 30; i++) {
-      const date = new Date(today);
-      date.setDate(date.getDate() - i);
-      const nextDate = new Date(date);
-      nextDate.setDate(nextDate.getDate() + 1);
-
+      // The gym's day, so weekday labels match the day the desk saw.
+      const label = addDays(day, -i);
       const count = await this.attendanceRepository.count({
-        where: { date: Between(date, nextDate) },
+        where: { date: And(MoreThanOrEqual(gymDayStart(label)), LessThan(gymDayStart(addDays(label, 1)))) },
       });
 
-      // Use local date string (YYYY-MM-DD) so frontend weekday labels match the actual day
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
       last30Days.push({
-        date: `${y}-${m}-${d}`,
+        date: label,
         count,
       });
     }
@@ -239,11 +228,9 @@ export class DashboardService {
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const byDayOfWeek: { dayOfWeek: string; average: number }[] = [];
     
-    for (let day = 0; day < 7; day++) {
+    for (let dow = 0; dow < 7; dow++) {
       const daysWithThisDayOfWeek = last30Days.filter((_, i) => {
-        const d = new Date(today);
-        d.setDate(d.getDate() - i);
-        return d.getDay() === day;
+        return new Date(`${addDays(day, -i)}T00:00:00Z`).getUTCDay() === dow;
       });
       
       const totalForDay = daysWithThisDayOfWeek.reduce((sum, d) => sum + d.count, 0);
@@ -252,7 +239,7 @@ export class DashboardService {
         : 0;
 
       byDayOfWeek.push({
-        dayOfWeek: dayNames[day],
+        dayOfWeek: dayNames[dow],
         average,
       });
     }
@@ -268,9 +255,8 @@ export class DashboardService {
   }
 
   async getMemberGrowth(): Promise<MemberGrowthDto> {
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const startOfMonth = gymMonthStart();
+    const startOfLastMonth = gymMonthStart(1);
 
     const [total, newThisMonth, newLastMonth] = await Promise.all([
       this.memberRepository.count(),
@@ -293,8 +279,8 @@ export class DashboardService {
     let runningTotal = total;
 
     for (let i = 0; i < 6; i++) {
-      const monthStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const monthEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      const monthStart = gymMonthStart(i);
+      const monthEnd = gymMonthStart(i - 1);
 
       const newMembers = await this.memberRepository.count({
         where: {
@@ -303,7 +289,7 @@ export class DashboardService {
       });
 
       byMonth.push({
-        month: monthStart.toISOString().slice(0, 7),
+        month: gymDay(monthStart).slice(0, 7),
         newMembers,
         totalAtEndOfMonth: runningTotal,
       });

@@ -16,6 +16,7 @@ import StatsCard from '@/components/admin/StatsCard';
 import { useAuth } from '@/contexts/AuthContext';
 import FinanceFromTag from '@/components/admin/FinanceFromTag';
 import Icon from '@/components/ui/Icon';
+import Modal, { ActiveChip, Chip, ChipGroup, FiltersButton } from '@/components/ui/Modal';
 import { GYM_TZ, gymDateKey, gymToday, gymTodayLocal } from '@/lib/dates';
 
 function sanitizeText(s: string): string {
@@ -67,7 +68,53 @@ function sourceLabel(tx: Transaction): string {
 }
 
 type ExportRangePreset = 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
-type FilterRangePreset = 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
+type FilterRangePreset = ExportRangePreset | 'all';
+
+const PERIOD_LABELS: Record<Exclude<FilterRangePreset, 'custom'>, string> = {
+  daily: 'Today',
+  weekly: 'This week',
+  monthly: 'This month',
+  yearly: 'This year',
+  all: 'All time',
+};
+
+const TYPE_DOTS: Record<TransactionType, string> = {
+  income: 'bg-emerald-400',
+  expense: 'bg-red-400',
+  positive_return: 'bg-teal-400',
+  negative_return: 'bg-amber-400',
+};
+
+/** The applied filter, as the dialog edits it. */
+interface TxFilter {
+  preset: FilterRangePreset;
+  startDate: string;
+  endDate: string;
+  type: TransactionType | '';
+  source: TransactionSource | '';
+}
+
+function rangeFor(preset: FilterRangePreset): { startDate: string; endDate: string } {
+  if (preset === 'all' || preset === 'custom') return { startDate: '', endDate: '' };
+  const r = getRangeFromPreset(preset);
+  return { startDate: r.startDate ?? '', endDate: r.endDate ?? '' };
+}
+
+function shortDate(d: string): string {
+  return new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function periodLabel(f: Pick<TxFilter, 'preset' | 'startDate' | 'endDate'>): string {
+  if (f.preset !== 'custom') return PERIOD_LABELS[f.preset];
+  if (f.startDate && f.endDate) return f.startDate === f.endDate ? shortDate(f.startDate) : `${shortDate(f.startDate)} – ${shortDate(f.endDate)}`;
+  if (f.startDate) return `From ${shortDate(f.startDate)}`;
+  if (f.endDate) return `Until ${shortDate(f.endDate)}`;
+  return PERIOD_LABELS.all;
+}
+
+function filterCount(f: TxFilter): number {
+  return (periodLabel(f) !== PERIOD_LABELS.all ? 1 : 0) + (f.type ? 1 : 0) + (f.source ? 1 : 0);
+}
 
 function toDateInputValue(date: Date): string {
   const year = date.getFullYear();
@@ -121,6 +168,7 @@ export default function TransactionsPage() {
   const [startDate, setStartDate] = useState(() => getRangeFromPreset('daily').startDate ?? '');
   const [endDate, setEndDate] = useState(() => getRangeFromPreset('daily').endDate ?? '');
   const [filterRangePreset, setFilterRangePreset] = useState<FilterRangePreset>('daily');
+  const [showFilters, setShowFilters] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [showExportFilterModal, setShowExportFilterModal] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -363,21 +411,23 @@ export default function TransactionsPage() {
     return ((current - previous) / previous) * 100;
   };
 
-  const handleFilter = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPage(1);
-    fetchTransactions();
-    fetchStats();
+  const appliedFilter: TxFilter = {
+    preset: filterRangePreset,
+    startDate,
+    endDate,
+    type: typeFilter as TransactionType | '',
+    source: sourceFilter as TransactionSource | '',
   };
 
-  const handleMainRangePresetChange = (preset: FilterRangePreset) => {
-    setFilterRangePreset(preset);
-    if (preset === 'custom') return;
-    const range = getRangeFromPreset(preset);
-    setStartDate(range.startDate || '');
-    setEndDate(range.endDate || '');
+  const applyFilter = (f: TxFilter) => {
+    setFilterRangePreset(f.preset);
+    setStartDate(f.startDate);
+    setEndDate(f.endDate);
+    setTypeFilter(f.type);
+    setSourceFilter(f.source);
     setPage(1);
   };
+  const currentPeriod = periodLabel(appliedFilter);
 
   const fetchAllTransactionsForExport = async (
     exportDateRange?: { startDate?: string; endDate?: string },
@@ -661,7 +711,7 @@ export default function TransactionsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-white text-2xl font-bold">Transactions</h1>
-          <p className="text-white/60 mt-1">Manage income, outflows, and returns</p>
+          <p className="text-white/60 mt-1">Income, outflows and returns</p>
           <FinanceFromTag className="mt-2" />
         </div>
         {canExport && (
@@ -707,225 +757,61 @@ export default function TransactionsPage() {
         )}
       </div>
 
-      {/* Filter Bar */}
-      <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-4">
-        <form onSubmit={handleFilter} className="flex flex-col xl:flex-row gap-4">
-          <select
-            value={filterRangePreset}
-            onChange={(e) => handleMainRangePresetChange(e.target.value as FilterRangePreset)}
-            className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors xl:min-w-[150px]"
-          >
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-            <option value="yearly">Yearly</option>
-            <option value="custom">Custom</option>
-          </select>
-          <select
-            value={typeFilter}
-            onChange={(e) => {
-              setTypeFilter(e.target.value);
-              setPage(1);
-            }}
-            className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors xl:min-w-[170px]"
-          >
-            <option value="">All Types</option>
-            <option value="income">Income</option>
-            <option value="expense">Expense</option>
-            <option value="positive_return">Positive Return</option>
-            <option value="negative_return">Negative Return</option>
-          </select>
-          <select
-            value={sourceFilter}
-            onChange={(e) => {
-              setSourceFilter(e.target.value);
-              setPage(1);
-            }}
-            aria-label="What the payment was for"
-            className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors xl:min-w-[170px]"
-          >
-            <option value="">All Sources</option>
-            <option value="membership">Membership</option>
-            <option value="addon">Add-ons</option>
-            <option value="drop_in">Drop-ins</option>
-            <option value="inventory">Inventory sales</option>
-            <option value="other">Other</option>
-          </select>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => {
-              setFilterRangePreset('custom');
-              setStartDate(e.target.value);
-              setPage(1);
-            }}
-            placeholder="From Date"
-            className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors xl:min-w-[170px]"
+      {/* Toolbar: one Filters button, then what is applied */}
+      <div className="flex flex-wrap items-center gap-2">
+        <FiltersButton count={filterCount(appliedFilter)} onClick={() => setShowFilters(true)} />
+        <ActiveChip
+          label={currentPeriod}
+          onRemove={
+            currentPeriod === PERIOD_LABELS.all ? undefined : () => applyFilter({ ...appliedFilter, ...rangeFor('all'), preset: 'all' })
+          }
+        />
+        {typeFilter && (
+          <ActiveChip
+            label={TRANSACTION_TYPE_LABELS[typeFilter as TransactionType]}
+            onRemove={() => applyFilter({ ...appliedFilter, type: '' })}
           />
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => {
-              setFilterRangePreset('custom');
-              setEndDate(e.target.value);
-              setPage(1);
-            }}
-            placeholder="To Date"
-            className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors xl:min-w-[170px]"
+        )}
+        {sourceFilter && (
+          <ActiveChip
+            label={SOURCE_LABELS[sourceFilter as TransactionSource]}
+            onRemove={() => applyFilter({ ...appliedFilter, source: '' })}
           />
-          {(typeFilter || sourceFilter || startDate || endDate) && (
-            <button
-              type="button"
-              onClick={() => {
-                setTypeFilter('');
-                setSourceFilter('');
-                setStartDate('');
-                setEndDate('');
-                setFilterRangePreset('custom');
-                setPage(1);
-              }}
-              className="h-10 px-4 bg-surface-dark-lighter text-white/60 rounded-lg hover:text-white transition-colors"
-            >
-              Clear
-            </button>
-          )}
-          <button
-            type="submit"
-            className="h-10 px-6 bg-primary text-black font-medium rounded-lg hover:bg-primary/90 transition-colors"
-          >
-            Apply Filter
-          </button>
-        </form>
+        )}
+        {transactions && (
+          <span className="ml-auto text-white/40 text-sm tabular-nums">
+            {transactions.meta.total} {transactions.meta.total === 1 ? 'transaction' : 'transactions'}
+          </span>
+        )}
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Totals for the applied filter */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatsCard
-          title="Total Income"
+          title="Income"
           value={formatCurrency(filteredCardTotals?.income ?? stats?.totalIncome ?? 0)}
           icon="trending_up"
           color="green"
+          subtitle={currentPeriod}
         />
         <StatsCard
-          title="Total Outflows"
+          title="Outflows"
           value={formatCurrency(filteredCardTotals?.outflows ?? stats?.totalOutflows ?? 0)}
           icon="trending_down"
           color="red"
+          subtitle={currentPeriod}
         />
         <StatsCard
-          title="Net Profit"
+          title="Net"
           value={formatCurrency(filteredCardTotals?.net ?? stats?.netProfit ?? 0)}
           icon="account_balance"
           color="primary"
-        />
-        <StatsCard
-          title="This Month"
-          value={formatCurrency(stats?.thisMonthIncome || 0)}
-          icon="calendar_month"
-          color="blue"
-          trend={
-            stats
-              ? {
-                  value: calculateChange(
-                    stats.thisMonthIncome,
-                    stats.lastMonthIncome
-                  ),
-                  isPositive:
-                    stats.thisMonthIncome >= stats.lastMonthIncome,
-                }
-              : undefined
-          }
+          subtitle={currentPeriod}
         />
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* This Month Overview */}
-        <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-6">
-          <h2 className="text-white font-semibold mb-4">This Month</h2>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-400">
-                  <Icon name="arrow_downward" />
-                </div>
-                <span className="text-white/80">Income</span>
-              </div>
-              <span className="text-emerald-400 font-semibold">
-                {formatCurrency(stats?.thisMonthIncome || 0)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-full bg-red-500/10 flex items-center justify-center text-red-400">
-                  <Icon name="arrow_upward" />
-                </div>
-                <span className="text-white/80">Outflows</span>
-              </div>
-              <span className="text-red-400 font-semibold">
-                {formatCurrency(stats?.thisMonthOutflows || 0)}
-              </span>
-            </div>
-            <div className="border-t border-surface-dark-lighter pt-4 flex items-center justify-between">
-              <span className="text-white font-medium">Net</span>
-              <span
-                className={`font-bold text-lg ${
-                  (stats?.thisMonthIncome || 0) - (stats?.thisMonthOutflows || 0) >= 0
-                    ? 'text-emerald-400'
-                    : 'text-red-400'
-                }`}
-              >
-                {formatCurrency(
-                  (stats?.thisMonthIncome || 0) - (stats?.thisMonthOutflows || 0)
-                )}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Last Month Overview */}
-        <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-6">
-          <h2 className="text-white font-semibold mb-4">Last Month</h2>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-400">
-                  <Icon name="arrow_downward" />
-                </div>
-                <span className="text-white/80">Income</span>
-              </div>
-              <span className="text-emerald-400 font-semibold">
-                {formatCurrency(stats?.lastMonthIncome || 0)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-full bg-red-500/10 flex items-center justify-center text-red-400">
-                  <Icon name="arrow_upward" />
-                </div>
-                <span className="text-white/80">Outflows</span>
-              </div>
-              <span className="text-red-400 font-semibold">
-                {formatCurrency(stats?.lastMonthOutflows || 0)}
-              </span>
-            </div>
-            <div className="border-t border-surface-dark-lighter pt-4 flex items-center justify-between">
-              <span className="text-white font-medium">Net</span>
-              <span
-                className={`font-bold text-lg ${
-                  (stats?.lastMonthIncome || 0) - (stats?.lastMonthOutflows || 0) >= 0
-                    ? 'text-emerald-400'
-                    : 'text-red-400'
-                }`}
-              >
-                {formatCurrency(
-                  (stats?.lastMonthIncome || 0) - (stats?.lastMonthOutflows || 0)
-                )}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Month to month, independent of the filter */}
+      {stats && <MonthComparison stats={stats} formatCurrency={formatCurrency} change={calculateChange} />}
 
       {/* Transactions Table */}
       <div>
@@ -946,71 +832,25 @@ export default function TransactionsPage() {
         )}
       </div>
 
+      {showFilters && (
+        <TransactionFilterModal
+          initial={appliedFilter}
+          onClose={() => setShowFilters(false)}
+          onApply={(f) => {
+            applyFilter(f);
+            setShowFilters(false);
+          }}
+        />
+      )}
+
       {showExportFilterModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg bg-surface-dark border border-surface-dark-lighter rounded-xl p-6 space-y-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-white text-lg font-semibold">Export Date Range</h3>
-                <p className="text-white/60 text-sm mt-1">
-                  Choose a date filter for the {pendingExportFormat === 'pdf' ? 'PDF' : 'CSV'} export.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowExportFilterModal(false)}
-                className="text-white/60 hover:text-white"
-                aria-label="Close export filter modal"
-              >
-                <Icon name="close" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {(['daily', 'weekly', 'monthly', 'yearly', 'custom'] as ExportRangePreset[]).map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => handleExportRangePresetChange(preset)}
-                  className={`h-10 rounded-lg border text-sm font-medium capitalize transition-colors ${
-                    exportRangePreset === preset
-                      ? 'bg-primary text-black border-primary'
-                      : 'bg-surface-dark-lighter text-white border-surface-dark-lighter hover:border-primary/50'
-                  }`}
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-white/70 text-sm">Start Date</label>
-                <input
-                  type="date"
-                  value={exportStartDate}
-                  onChange={(e) => {
-                    setExportRangePreset('custom');
-                    setExportStartDate(e.target.value);
-                  }}
-                  className="w-full h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-white/70 text-sm">End Date</label>
-                <input
-                  type="date"
-                  value={exportEndDate}
-                  onChange={(e) => {
-                    setExportRangePreset('custom');
-                    setExportEndDate(e.target.value);
-                  }}
-                  className="w-full h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 pt-2">
+        <Modal
+          title={`Export ${pendingExportFormat === 'pdf' ? 'PDF' : 'CSV'}`}
+          subtitle="Pick the dates to include"
+          onClose={() => setShowExportFilterModal(false)}
+          footer={
+            <>
+              <span className="flex-1" />
               <button
                 type="button"
                 onClick={() => setShowExportFilterModal(false)}
@@ -1021,20 +861,246 @@ export default function TransactionsPage() {
               <button
                 type="button"
                 onClick={handleConfirmExport}
-                disabled={exporting}
-                className="h-10 px-5 rounded-lg bg-primary text-black font-medium hover:bg-primary/90 transition-colors disabled:opacity-60"
+                disabled={exporting || !exportStartDate || !exportEndDate || exportStartDate > exportEndDate}
+                className="h-10 px-5 rounded-lg bg-primary text-black font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
-                {exporting ? 'Exporting...' : 'Export'}
+                {exporting ? 'Exporting…' : 'Export'}
               </button>
-            </div>
+            </>
+          }
+        >
+          <div className="space-y-5">
+            <ChipGroup title="Period">
+              {(['daily', 'weekly', 'monthly', 'yearly', 'custom'] as ExportRangePreset[]).map((preset) => (
+                <Chip key={preset} on={exportRangePreset === preset} onClick={() => handleExportRangePresetChange(preset)}>
+                  {preset === 'custom' ? 'Custom' : PERIOD_LABELS[preset]}
+                </Chip>
+              ))}
+            </ChipGroup>
+            <DateRangeInputs
+              start={exportStartDate}
+              end={exportEndDate}
+              onChange={(s, e) => {
+                setExportRangePreset('custom');
+                setExportStartDate(s);
+                setExportEndDate(e);
+              }}
+            />
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
 }
 
+const dateInput =
+  'w-full h-10 px-3 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50';
 
+function DateRangeInputs({
+  start,
+  end,
+  onChange,
+}: {
+  start: string;
+  end: string;
+  onChange: (start: string, end: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="space-y-1">
+          <span className="block text-white/50 text-xs">From</span>
+          <input type="date" value={start} max={end || undefined} onChange={(e) => onChange(e.target.value, end)} className={dateInput} />
+        </label>
+        <label className="space-y-1">
+          <span className="block text-white/50 text-xs">To</span>
+          <input type="date" value={end} min={start || undefined} onChange={(e) => onChange(start, e.target.value)} className={dateInput} />
+        </label>
+      </div>
+      {start && end && start > end && <p className="text-red-400 text-xs">&ldquo;From&rdquo; is after &ldquo;To&rdquo;.</p>}
+    </div>
+  );
+}
 
+/**
+ * Period, type and what the payment was for, in one dialog. Nothing changes on the page
+ * until Apply; the footer counts what the choice matches first, so an empty result is
+ * visible before applying it.
+ */
+function TransactionFilterModal({
+  initial,
+  onApply,
+  onClose,
+}: {
+  initial: TxFilter;
+  onApply: (f: TxFilter) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<TxFilter>(initial);
+  const invalid = !!draft.startDate && !!draft.endDate && draft.startDate > draft.endDate;
+  // The count belongs to the query it was made for, so a stale one never shows.
+  const queryKey = [draft.type, draft.source, draft.startDate, draft.endDate].join('|');
+  const [counted, setCounted] = useState<{ key: string; total: number } | null>(null);
+  const preview = counted?.key === queryKey ? counted.total : null;
 
+  useEffect(() => {
+    if (invalid) return;
+    let alive = true;
+    const t = window.setTimeout(() => {
+      transactionsApi
+        .getAll({
+          page: 1,
+          limit: 1,
+          transactionType: draft.type || undefined,
+          source: draft.source || undefined,
+          startDate: draft.startDate || undefined,
+          endDate: draft.endDate || undefined,
+        })
+        .then((r) => alive && setCounted({ key: queryKey, total: r.meta.total }))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [draft.type, draft.source, draft.startDate, draft.endDate, invalid, queryKey]);
 
+  const setPreset = (preset: FilterRangePreset) =>
+    setDraft((d) => (preset === 'custom' ? { ...d, preset } : { ...d, preset, ...rangeFor(preset) }));
+  const isDefault = draft.preset === 'all' && !draft.type && !draft.source;
+
+  return (
+    <Modal
+      title="Filter transactions"
+      onClose={onClose}
+      headerAction={
+        !isDefault && (
+          <button
+            type="button"
+            onClick={() => setDraft({ preset: 'all', startDate: '', endDate: '', type: '', source: '' })}
+            className="text-white/50 text-sm underline underline-offset-2 hover:text-white mt-0.5"
+          >
+            Clear all
+          </button>
+        )
+      }
+      footer={
+        <>
+          <span className="flex-1 text-white/50 text-sm tabular-nums">
+            {invalid ? '' : preview == null ? 'Counting…' : `${preview} match`}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-10 px-4 rounded-lg bg-surface-dark-lighter text-white/80 hover:text-white transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => onApply(draft)}
+            disabled={invalid}
+            className="h-10 px-5 rounded-lg bg-primary text-black font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
+            {preview == null || invalid ? 'Apply' : `Show ${preview}`}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <ChipGroup title="Period">
+          {(['daily', 'weekly', 'monthly', 'yearly', 'all'] as const).map((p) => (
+            <Chip key={p} on={draft.preset === p} onClick={() => setPreset(p)}>
+              {PERIOD_LABELS[p]}
+            </Chip>
+          ))}
+          <Chip on={draft.preset === 'custom'} onClick={() => setPreset('custom')}>
+            Custom
+          </Chip>
+        </ChipGroup>
+        {draft.preset === 'custom' && (
+          <DateRangeInputs
+            start={draft.startDate}
+            end={draft.endDate}
+            onChange={(startDate, endDate) => setDraft((d) => ({ ...d, startDate, endDate }))}
+          />
+        )}
+
+        <ChipGroup title="Type">
+          <Chip on={!draft.type} onClick={() => setDraft((d) => ({ ...d, type: '' }))}>
+            Any
+          </Chip>
+          {(Object.keys(TRANSACTION_TYPE_LABELS) as TransactionType[]).map((t) => (
+            <Chip key={t} on={draft.type === t} dot={TYPE_DOTS[t]} onClick={() => setDraft((d) => ({ ...d, type: t }))}>
+              {TRANSACTION_TYPE_LABELS[t]}
+            </Chip>
+          ))}
+        </ChipGroup>
+
+        <ChipGroup title="For">
+          <Chip on={!draft.source} onClick={() => setDraft((d) => ({ ...d, source: '' }))}>
+            Anything
+          </Chip>
+          {(Object.keys(SOURCE_LABELS) as TransactionSource[]).map((s) => (
+            <Chip key={s} on={draft.source === s} onClick={() => setDraft((d) => ({ ...d, source: s }))}>
+              {SOURCE_LABELS[s]}
+            </Chip>
+          ))}
+        </ChipGroup>
+      </div>
+    </Modal>
+  );
+}
+
+/** This month against last month in one compact table. */
+function MonthComparison({
+  stats,
+  formatCurrency,
+  change,
+}: {
+  stats: TransactionStats;
+  formatCurrency: (n: number) => string;
+  change: (current: number, previous: number) => number;
+}) {
+  const thisNet = stats.thisMonthIncome - stats.thisMonthOutflows;
+  const lastNet = stats.lastMonthIncome - stats.lastMonthOutflows;
+  const rows = [
+    { label: 'Income', now: stats.thisMonthIncome, before: stats.lastMonthIncome, cls: 'text-emerald-400', goodUp: true },
+    { label: 'Outflows', now: stats.thisMonthOutflows, before: stats.lastMonthOutflows, cls: 'text-red-400', goodUp: false },
+    { label: 'Net', now: thisNet, before: lastNet, cls: thisNet >= 0 ? 'text-white' : 'text-red-400', goodUp: true },
+  ];
+  return (
+    <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter overflow-hidden">
+      <table className="w-full text-sm tabular-nums">
+        <thead>
+          <tr className="text-white/45 text-[11px] uppercase tracking-[0.1em]">
+            <th className="px-4 py-2.5 text-left font-semibold">Month to month</th>
+            <th className="px-4 py-2.5 text-right font-semibold">This month</th>
+            <th className="px-4 py-2.5 text-right font-semibold hidden sm:table-cell">Change</th>
+            <th className="px-4 py-2.5 text-right font-semibold">Last month</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-surface-dark-lighter border-t border-surface-dark-lighter">
+          {rows.map((r) => {
+            const pct = Math.round(change(r.now, r.before));
+            const good = r.now === r.before ? null : (r.now > r.before) === r.goodUp;
+            return (
+              <tr key={r.label} className={r.label === 'Net' ? 'font-semibold' : ''}>
+                <td className="px-4 py-2.5 text-white/80">{r.label}</td>
+                <td className={`px-4 py-2.5 text-right ${r.cls}`}>{formatCurrency(r.now)}</td>
+                <td
+                  className={`px-4 py-2.5 text-right text-xs hidden sm:table-cell ${
+                    good == null || r.before === 0 ? 'text-white/30' : good ? 'text-emerald-400' : 'text-red-400'
+                  }`}
+                >
+                  {r.before === 0 ? '—' : `${pct > 0 ? '+' : ''}${pct}%`}
+                </td>
+                <td className="px-4 py-2.5 text-right text-white/50">{formatCurrency(r.before)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

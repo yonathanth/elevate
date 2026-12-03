@@ -4,12 +4,53 @@ import { useState, useEffect, useCallback } from 'react';
 import { smsApi, SmsHistory, PaginatedResponse } from '@/lib/api';
 import DataTable from './DataTable';
 import { GYM_TZ } from '@/lib/dates';
+import Modal, { ActiveChip, Chip, ChipGroup, FilterFooter, FiltersButton, ResultCount, useLiveCount } from '@/components/ui/Modal';
+
+const DAY_OPTIONS = [
+  { value: 1, label: 'Today' },
+  { value: 7, label: 'Last 7 days' },
+  { value: 30, label: 'Last 30 days' },
+  { value: 60, label: 'Last 60 days' },
+  { value: 90, label: 'Last 90 days' },
+];
+const DEFAULT_DAYS = 30;
+const daysLabel = (d: number) => DAY_OPTIONS.find((o) => o.value === d)?.label ?? `Last ${d} days`;
+
+/** How far back the history goes; the footer counts the messages first. */
+function SmsHistoryFilterModal({
+  initial,
+  onApply,
+  onClose,
+}: {
+  initial: number;
+  onApply: (days: number) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<number>(initial);
+  const count = useLiveCount(String(draft), () => smsApi.getHistory({ page: 1, limit: 1, days: draft }).then((r) => r.meta.total));
+  return (
+    <Modal
+      title="Filter SMS history"
+      onClose={onClose}
+      footer={<FilterFooter count={count} noun={['message', 'messages']} onCancel={onClose} onApply={() => onApply(draft)} />}
+    >
+      <ChipGroup title="Period">
+        {DAY_OPTIONS.map((o) => (
+          <Chip key={o.value} on={draft === o.value} onClick={() => setDraft(o.value)}>
+            {o.label}
+          </Chip>
+        ))}
+      </ChipGroup>
+    </Modal>
+  );
+}
 
 export default function SmsHistoryTable() {
   const [history, setHistory] = useState<PaginatedResponse<SmsHistory> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(DEFAULT_DAYS);
+  const [showFilters, setShowFilters] = useState(false);
   const limit = 20;
 
   const fetchHistory = useCallback(async () => {
@@ -106,24 +147,34 @@ export default function SmsHistoryTable() {
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <div className="flex items-center gap-4">
-        <label className="text-white/80 text-sm">Show last:</label>
-        <select
-          value={days}
-          onChange={(e) => {
-            setDays(Number(e.target.value));
-            setPage(1);
-          }}
-          className="px-3 py-1.5 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white text-sm focus:outline-none focus:border-primary"
-        >
-          <option value={1}>Today</option>
-          <option value={7}>7 days</option>
-          <option value={30}>30 days</option>
-          <option value={60}>60 days</option>
-          <option value={90}>90 days</option>
-        </select>
+      {/* One Filters button, then what is applied */}
+      <div className="flex flex-wrap items-center gap-2">
+        <FiltersButton count={days === DEFAULT_DAYS ? 0 : 1} onClick={() => setShowFilters(true)} />
+        <ActiveChip
+          label={daysLabel(days)}
+          onRemove={
+            days === DEFAULT_DAYS
+              ? undefined
+              : () => {
+                  setDays(DEFAULT_DAYS);
+                  setPage(1);
+                }
+          }
+        />
+        <ResultCount total={history?.meta.total} noun={['message', 'messages']} />
       </div>
+
+      {showFilters && (
+        <SmsHistoryFilterModal
+          initial={days}
+          onClose={() => setShowFilters(false)}
+          onApply={(d) => {
+            setDays(d);
+            setPage(1);
+            setShowFilters(false);
+          }}
+        />
+      )}
 
       {/* Table */}
       <DataTable

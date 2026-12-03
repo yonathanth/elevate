@@ -69,6 +69,14 @@
   backdrop-filter: blur(14px) saturate(130%);
   -webkit-backdrop-filter: blur(14px) saturate(130%);
 }
+/* Floating layers (dropdowns, popovers, dialog panels) sit over content, so they stay solid:
+   glass there lets the page behind show through the text. */
+.elevate-panel :is(.absolute, .fixed):is(.bg-surface-dark, .bg-card-dark),
+.elevate-panel .fixed.inset-0 > :is(.bg-surface-dark, .bg-card-dark) {
+  background-color: #0f130f;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 
 .portal-content { min-width: 0; width: 100%; }
 .portal-header { background: #070907e6; border-bottom: 1px solid #ffffff14; }
@@ -83,6 +91,37 @@
 .portal-stat:hover { border-color: #0ace2640; }
 .portal-table thead { background: #ffffff04; }
 .portal-table th { color: #a3ada3; font-weight: 600; letter-spacing: 0.06em; }
+
+/* Phones: tighter density across the panel. Pages are written with desktop spacing (p-6,
+   space-y-8, h-10 controls); on a narrow screen that stacks into very tall blocks. */
+@media (max-width: 639.98px) {
+  .elevate-panel h1:is(.text-2xl, .text-3xl) { font-size: 1.375rem; }
+  .elevate-panel h1 + p { font-size: 0.875rem; }
+
+  /* Cards and sections */
+  .elevate-panel :is(.p-5, .p-6, .p-8) { padding: 1rem; }
+  .elevate-panel .p-12 { padding: 2rem 1rem; }
+  .elevate-panel .space-y-8 > :not(:last-child) { margin-block: 0 1rem; }
+  .elevate-panel .space-y-6 > :not(:last-child) { margin-block: 0 0.875rem; }
+  .elevate-panel :is(.gap-6, .gap-8) { gap: 0.75rem; }
+  .elevate-panel .gap-4 { gap: 0.625rem; }
+  .elevate-panel .mb-6 { margin-bottom: 1rem; }
+
+  /* Controls: 36px instead of 40-48px */
+  .elevate-panel :is(button, a, input, select):is(.h-10, .h-11, .h-12) { height: 2.25rem; font-size: 0.875rem; }
+  .elevate-panel :is(input, select, textarea):is(.py-2, .py-2\.5, .py-3) { padding-block: 0.4rem; font-size: 0.875rem; }
+  .elevate-panel :is(button, a):is(.py-2\.5, .py-3) { padding-block: 0.5rem; font-size: 0.875rem; }
+  .elevate-panel :is(button, a).bg-primary.px-6 { padding-inline: 1.125rem; }
+
+  /* A heading row's action button keeps its own width instead of stretching across. */
+  .elevate-panel div.flex-col.sm\:flex-row > :is(button, a) { align-self: flex-start; }
+
+  /* Filter bars: the search field takes the first row; the select and buttons share the
+     next one instead of each taking a full-width row. */
+  .elevate-panel form.flex-col.sm\:flex-row { flex-direction: row; flex-wrap: wrap; gap: 0.5rem; }
+  .elevate-panel form.flex-col.sm\:flex-row > .flex-1 { flex: 1 1 100%; }
+  .elevate-panel form.flex-col.sm\:flex-row > select { flex: 1 1 0; }
+}
 
 /* Big numbers in the display face, like the website's headlines. */
 .elevate-display { font-family: var(--font-anton), Impact, sans-serif; letter-spacing: 0.02em; font-weight: 400; }

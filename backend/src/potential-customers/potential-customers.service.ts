@@ -54,13 +54,21 @@ export class PotentialCustomersService {
     status?: 'pending' | 'converted' | 'ignored',
     limit?: number,
     offset?: number,
+    /** Name, phone or email contains this (management app only). */
+    search?: string,
   ): Promise<{ data: PotentialCustomerResponseDto[]; total: number }> {
     const queryBuilder = this.potentialCustomerRepository
       .createQueryBuilder('pc')
       .leftJoinAndSelect('pc.service', 'service');
 
     if (status) {
-      queryBuilder.where('pc.status = :status', { status });
+      queryBuilder.andWhere('pc.status = :status', { status });
+    }
+    const term = search?.trim();
+    if (term) {
+      queryBuilder.andWhere('(pc.fullName ILIKE :term OR pc.phoneNumber ILIKE :term OR pc.email ILIKE :term)', {
+        term: `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+      });
     }
 
     const total = await queryBuilder.getCount();

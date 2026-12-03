@@ -2,10 +2,26 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { auditLogApi, AuditEntry, AuditSource } from '@/lib/api';
+import { auditLogApi, AuditEntry, AuditSource, AuditSummary } from '@/lib/api';
+import { period, periodInvalid, periodLabel, type Period } from '@/lib/periods';
+import StatsCard from '@/components/admin/StatsCard';
 import { areaIcon, formatDateTime, humanize } from '@/lib/audit';
 import { timeAgo } from '@/lib/notifications';
 import Icon from '@/components/ui/Icon';
+import Modal, {
+  ActiveChip,
+  ClearAll,
+  FilterFooter,
+  FiltersButton,
+  PeriodPicker,
+  ResultCount,
+  SearchField,
+  SingleChoice,
+  useLiveCount,
+} from '@/components/ui/Modal';
+
+/** The desktop keeps its audit log for about a month, so that is where the page starts. */
+const DEFAULT_RANGE = (): Period => period('30d');
 
 const PAGE_SIZE = 50;
 
@@ -22,9 +38,12 @@ export default function AuditLogPage() {
   const [area, setArea] = useState('');
   const [action, setAction] = useState('');
   const [actor, setActor] = useState('');
+  const [range, setRange] = useState<Period>(DEFAULT_RANGE);
+  const [summary, setSummary] = useState<{ key: string; data: AuditSummary } | null>(null);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,6 +69,8 @@ export default function AuditLogPage() {
           action: action || undefined,
           actor: actor || undefined,
           search: search || undefined,
+          from: range.from || undefined,
+          to: range.to || undefined,
         });
         setItems((prev) => (nextPage === 1 ? res.data : [...prev, ...res.data]));
         setTotal(res.total);
@@ -60,68 +81,79 @@ export default function AuditLogPage() {
         setLoading(false);
       }
     },
-    [source, area, action, actor, search]
+    [source, area, action, actor, search, range]
   );
 
   useEffect(() => {
     load(1);
   }, [load]);
 
-  const select =
-    'h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50';
+  // The cards follow the period only: they count events, not the entries listed.
+  const rangeKey = `${range.from}|${range.to}`;
+  useEffect(() => {
+    let alive = true;
+    auditLogApi
+      .summary(range.from || undefined, range.to || undefined)
+      .then((data) => alive && setSummary({ key: rangeKey, data }))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [range.from, range.to, rangeKey]);
+  const cards = summary?.key === rangeKey ? summary.data : null;
+  const isDefaultRange = range.key === '30d';
+
+  const applied: AuditFilter = { source: source || null, actor: actor || null, area: area || null, action: action || null, range };
+  const apply = (f: AuditFilter) => {
+    setSource(f.source ?? '');
+    setActor(f.actor ?? '');
+    setArea(f.area ?? '');
+    setAction(f.action ?? '');
+    setRange(f.range);
+  };
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-white text-2xl font-bold">Audit Log</h1>
-        <p className="text-white/60 mt-1">Who did what in the gym app and on the website, and when</p>
+        <p className="text-white/60 mt-1">Who did what, and when</p>
       </div>
 
-      <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-4 flex flex-col lg:flex-row gap-4">
-        <div className="relative flex-1">
-          <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
-          <input
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search what happened or who did it"
-            className="w-full h-10 pl-10 pr-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white placeholder:text-white/40 focus:outline-none focus:border-primary/50"
-          />
-        </div>
-        <select
-          value={source}
-          onChange={(e) => setSource(e.target.value as AuditSource | '')}
-          aria-label="Where it was done"
-          className={select}
-        >
-          <option value="">App and website</option>
-          <option value="app">Gym app</option>
-          <option value="web">Website</option>
-        </select>
-        <select value={actor} onChange={(e) => setActor(e.target.value)} className={select}>
-          <option value="">Everyone</option>
-          {filters.actors.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
-          ))}
-        </select>
-        <select value={area} onChange={(e) => setArea(e.target.value)} className={select}>
-          <option value="">All areas</option>
-          {filters.areas.map((a) => (
-            <option key={a} value={a}>
-              {humanize(a)}
-            </option>
-          ))}
-        </select>
-        <select value={action} onChange={(e) => setAction(e.target.value)} className={select}>
-          <option value="">All actions</option>
-          {filters.actions.map((a) => (
-            <option key={a} value={a}>
-              {humanize(a)}
-            </option>
-          ))}
-        </select>
+      {/* Headline counts for the period */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatsCard title="Doors opened from the app" value={cards ? cards.doorOpens : '–'} icon="door_front" color="blue" subtitle={periodLabel(range)} />
+        <StatsCard title="Start dates changed by hand" value={cards ? cards.startDateChanges : '–'} icon="event_repeat" color="orange" subtitle="Not renewals, upgrades or freezes" />
+        <StatsCard title="Packages changed by hand" value={cards ? cards.packageChanges : '–'} icon="swap_horiz" color="red" subtitle="Not the upgrade/downgrade flow" />
+        <StatsCard title="People active" value={cards ? cards.activeAccounts : '–'} icon="manage_accounts" color="green" subtitle="Accounts with any entry" />
       </div>
+
+      {/* Search, one Filters button, then what is applied */}
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField value={searchInput} onChange={setSearchInput} placeholder="Search what happened or who did it" />
+        <FiltersButton
+          count={[source, actor, area, action].filter(Boolean).length + (isDefaultRange ? 0 : 1)}
+          onClick={() => setShowFilters(true)}
+        />
+        <ActiveChip label={periodLabel(range)} onRemove={isDefaultRange ? undefined : () => setRange(DEFAULT_RANGE())} />
+        {source && <ActiveChip label={SOURCE_LABELS[source]} onRemove={() => setSource('')} />}
+        {actor && <ActiveChip label={actor} onRemove={() => setActor('')} />}
+        {area && <ActiveChip label={humanize(area)} onRemove={() => setArea('')} />}
+        {action && <ActiveChip label={humanize(action)} onRemove={() => setAction('')} />}
+        <ResultCount total={loading ? undefined : total} noun={['entry', 'entries']} />
+      </div>
+
+      {showFilters && (
+        <AuditFilterModal
+          initial={applied}
+          search={search}
+          options={filters}
+          onClose={() => setShowFilters(false)}
+          onApply={(f) => {
+            apply(f);
+            setShowFilters(false);
+          }}
+        />
+      )}
 
       <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter overflow-hidden">
         {error ? (
@@ -174,5 +206,102 @@ export default function AuditLogPage() {
         )}
       </div>
     </div>
+  );
+}
+
+const SOURCE_LABELS: Record<AuditSource, string> = { app: 'Gym app', web: 'Website' };
+
+interface AuditFilter {
+  source: AuditSource | null;
+  actor: string | null;
+  area: string | null;
+  action: string | null;
+  range: Period;
+}
+
+/** Where, who, area and action in one dialog; the footer counts the entries first. */
+function AuditFilterModal({
+  initial,
+  search,
+  options,
+  onApply,
+  onClose,
+}: {
+  initial: AuditFilter;
+  search: string;
+  options: { areas: string[]; actions: string[]; actors: string[] };
+  onApply: (f: AuditFilter) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<AuditFilter>(initial);
+  const count = useLiveCount(JSON.stringify([draft, search]), () =>
+    auditLogApi
+      .list({
+        page: 1,
+        limit: 1,
+        source: draft.source ?? undefined,
+        actor: draft.actor ?? undefined,
+        area: draft.area ?? undefined,
+        action: draft.action ?? undefined,
+        search: search || undefined,
+        from: draft.range.from || undefined,
+        to: draft.range.to || undefined,
+      })
+      .then((r) => r.total),
+    !periodInvalid(draft.range),
+  );
+  const set = (patch: Partial<AuditFilter>) => setDraft((d) => ({ ...d, ...patch }));
+  const any = draft.source || draft.actor || draft.area || draft.action || draft.range.key !== '30d';
+  const invalid = periodInvalid(draft.range);
+  return (
+    <Modal
+      title="Filter the audit log"
+      size="lg"
+      onClose={onClose}
+      headerAction={any && <ClearAll onClick={() => setDraft({ source: null, actor: null, area: null, action: null, range: DEFAULT_RANGE() })} />}
+      footer={
+        <FilterFooter count={count} noun={['entry', 'entries']} onCancel={onClose} onApply={() => onApply(draft)} disabled={invalid} />
+      }
+    >
+      <div className="space-y-5">
+        <PeriodPicker
+          value={draft.range}
+          onChange={(range) => setDraft((d) => ({ ...d, range }))}
+          presets={['today', '7d', '30d', 'month', 'all']}
+        />
+        <SingleChoice
+          title="Where"
+          value={draft.source}
+          onChange={(source) => set({ source })}
+          anyLabel="App and website"
+          options={(['app', 'web'] as const).map((s) => ({ value: s, label: SOURCE_LABELS[s] }))}
+        />
+        {options.actors.length > 0 && (
+          <SingleChoice
+            title="Who"
+            value={draft.actor}
+            onChange={(actor) => set({ actor })}
+            anyLabel="Everyone"
+            options={options.actors.map((a) => ({ value: a, label: a }))}
+          />
+        )}
+        {options.areas.length > 0 && (
+          <SingleChoice
+            title="Area"
+            value={draft.area}
+            onChange={(area) => set({ area })}
+            options={options.areas.map((a) => ({ value: a, label: humanize(a) }))}
+          />
+        )}
+        {options.actions.length > 0 && (
+          <SingleChoice
+            title="Action"
+            value={draft.action}
+            onChange={(action) => set({ action })}
+            options={options.actions.map((a) => ({ value: a, label: humanize(a) }))}
+          />
+        )}
+      </div>
+    </Modal>
   );
 }

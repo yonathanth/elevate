@@ -66,7 +66,8 @@ export default function Home() {
                   style={{ animationDelay: "120ms" }}
                 >
                   3,612 m² of premium equipment, coached classes and recovery
-                  spaces, all built to take your training to the next level.
+                  spaces, all built to take your training to the next level. Open 24/7
+                  at Mount Moriah Mall in Ayat, Addis Ababa.
                 </p>
                 <div
                   className="rise mt-8 flex items-center gap-8"

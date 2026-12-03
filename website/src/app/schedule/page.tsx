@@ -8,9 +8,10 @@ import SampleNotice from "@/components/SampleNotice";
 import { getClassSchedule } from "@/lib/api";
 
 export const metadata: Metadata = {
-  title: "Class schedule — Elevate Gym",
+  title: "Class Schedule",
   description:
-    "The weekly class timetable at Elevate Gym: studio, combat and conditioning classes, every day of the week.",
+    "The weekly class timetable at Elevate Gym in Ayat, Addis Ababa: studio, combat and conditioning classes every day of the week.",
+  alternates: { canonical: "/schedule" },
 };
 
 export default async function SchedulePage() {

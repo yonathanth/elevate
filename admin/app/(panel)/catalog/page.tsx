@@ -97,7 +97,7 @@ export default function CatalogPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-white text-2xl font-bold">Catalog</h1>
-        <p className="text-white/60 mt-1">Add-ons, drop-ins, discounts and groups, as set up in the desktop app</p>
+        <p className="text-white/60 mt-1">Add-ons, drop-ins, discounts and groups</p>
       </div>
 
       <div className="border-b border-surface-dark-lighter">

@@ -12,6 +12,65 @@ import StatsCard from '@/components/admin/StatsCard';
 import { useAuth } from '@/contexts/AuthContext';
 import Icon from '@/components/ui/Icon';
 import { GYM_TZ, gymToday, gymTodayLocal } from '@/lib/dates';
+import { formatDay } from '@/lib/periods';
+import Modal, {
+  ActiveChip,
+  Chip,
+  ChipGroup,
+  DateRangeInputs,
+  FilterFooter,
+  FiltersButton,
+  ResultCount,
+  SearchField,
+  useDebounced,
+} from '@/components/ui/Modal';
+
+function yesterday(): string {
+  const d = gymTodayLocal();
+  d.setDate(d.getDate() - 1);
+  return toDateOnly(d);
+}
+
+function dayLabel(day: string): string {
+  if (day === gymToday()) return 'Today';
+  if (day === yesterday()) return 'Yesterday';
+  return formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Which day's staff check-ins to show. */
+function DayModal({ initial, onApply, onClose }: { initial: string; onApply: (day: string) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState(initial);
+  const today = gymToday();
+  const yday = yesterday();
+  return (
+    <Modal
+      title="Daily log date"
+      onClose={onClose}
+      footer={<FilterFooter onCancel={onClose} onApply={() => onApply(draft)} disabled={!draft || draft > today} />}
+    >
+      <div className="space-y-4">
+        <ChipGroup title="Day">
+          <Chip on={draft === today} onClick={() => setDraft(today)}>
+            Today
+          </Chip>
+          <Chip on={draft === yday} onClick={() => setDraft(yday)}>
+            Yesterday
+          </Chip>
+        </ChipGroup>
+        <label className="block space-y-1">
+          <span className="block text-white/50 text-xs">Or pick a day</span>
+          <input
+            type="date"
+            value={draft}
+            max={today}
+            onChange={(e) => setDraft(e.target.value)}
+            className="w-full h-10 px-3 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50"
+          />
+        </label>
+      </div>
+    </Modal>
+  );
+}
 
 function toDateOnly(d: Date): string {
   const y = d.getFullYear();
@@ -44,6 +103,8 @@ export default function StaffPage() {
   const [staff, setStaff] = useState<PaginatedResponse<Staff> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const query = useDebounced(search.trim());
+  const [showDay, setShowDay] = useState(false);
   const [page, setPage] = useState(1);
   const limit = 10;
 
@@ -64,7 +125,7 @@ export default function StaffPage() {
       const data = await staffApi.getAll({
         page,
         limit,
-        search: search.trim() || undefined,
+        search: query || undefined,
       });
       setStaff(data);
     } catch (err) {
@@ -72,7 +133,7 @@ export default function StaffPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, search]);
+  }, [page, query]);
 
   const fetchDailyLog = useCallback(async () => {
     if (!dateInput) return;
@@ -212,7 +273,7 @@ export default function StaffPage() {
         <div>
           <h1 className="text-white text-2xl font-bold">Staff</h1>
           <p className="text-white/60 mt-1">
-            Staff list and attendance (synced from desktop app)
+            Staff and their attendance
           </p>
         </div>
       </div>
@@ -234,29 +295,16 @@ export default function StaffPage() {
 
       {/* Staff list */}
       <div>
-        <div className="mb-4 flex flex-col sm:flex-row gap-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <SearchField
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
               setPage(1);
-              fetchStaff();
             }}
-            className="flex gap-2"
-          >
-            <input
-              type="text"
-              placeholder="Search name, phone, role..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white placeholder:text-white/40 focus:outline-none focus:border-primary/50 w-64"
-            />
-            <button
-              type="submit"
-              className="h-10 px-6 bg-primary text-black font-medium rounded-lg hover:bg-primary/90"
-            >
-              Search
-            </button>
-          </form>
+            placeholder="Search name, phone or role"
+          />
+          <ResultCount total={staff?.meta.total} noun={['person', 'people']} />
         </div>
         <DataTable<Staff>
           columns={showPhones ? allColumns : allColumns.filter((c) => c.key !== 'phone')}
@@ -276,16 +324,24 @@ export default function StaffPage() {
 
       {/* Daily log */}
       <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-6">
-        <h2 className="text-white font-semibold mb-4">Daily log (staff check-ins)</h2>
-        <div className="flex flex-wrap items-center gap-4 mb-4">
-          <label className="text-white/60 text-sm">Date</label>
-          <input
-            type="date"
-            value={dateInput}
-            onChange={(e) => setDateInput(e.target.value)}
-            className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50"
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <h2 className="text-white font-semibold mr-auto">Daily log (staff check-ins)</h2>
+          <FiltersButton count={dateInput === gymToday() ? 0 : 1} onClick={() => setShowDay(true)} />
+          <ActiveChip
+            label={dayLabel(dateInput)}
+            onRemove={dateInput === gymToday() ? undefined : () => setDateInput(gymToday())}
           />
         </div>
+        {showDay && (
+          <DayModal
+            initial={dateInput}
+            onClose={() => setShowDay(false)}
+            onApply={(d) => {
+              setDateInput(d);
+              setShowDay(false);
+            }}
+          />
+        )}
         {dailyLoading ? (
           <div className="text-white/60 py-4">Loading...</div>
         ) : dailyRecords.length === 0 ? (
@@ -335,58 +391,27 @@ export default function StaffPage() {
               </button>
             </div>
             <div className="p-6 space-y-4">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setHistoryRangePreset('week')}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-                    historyRangePreset === 'week'
-                      ? 'bg-primary text-black'
-                      : 'bg-surface-dark-lighter text-white/80 hover:text-white'
-                  }`}
-                >
+              <ChipGroup title="Period">
+                <Chip on={historyRangePreset === 'week'} onClick={() => setHistoryRangePreset('week')}>
                   This week
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHistoryRangePreset('month')}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-                    historyRangePreset === 'month'
-                      ? 'bg-primary text-black'
-                      : 'bg-surface-dark-lighter text-white/80 hover:text-white'
-                  }`}
-                >
+                </Chip>
+                <Chip on={historyRangePreset === 'month'} onClick={() => setHistoryRangePreset('month')}>
                   This month
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHistoryRangePreset('custom')}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-                    historyRangePreset === 'custom'
-                      ? 'bg-primary text-black'
-                      : 'bg-surface-dark-lighter text-white/80 hover:text-white'
-                  }`}
-                >
+                </Chip>
+                <Chip on={historyRangePreset === 'custom'} onClick={() => setHistoryRangePreset('custom')}>
                   Custom
-                </button>
-                {historyRangePreset === 'custom' && (
-                  <>
-                    <input
-                      type="date"
-                      value={historyFrom}
-                      onChange={(e) => setHistoryFrom(e.target.value)}
-                      className="h-9 px-3 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white text-sm"
-                    />
-                    <span className="text-white/60 text-sm self-center">to</span>
-                    <input
-                      type="date"
-                      value={historyTo}
-                      onChange={(e) => setHistoryTo(e.target.value)}
-                      className="h-9 px-3 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white text-sm"
-                    />
-                  </>
-                )}
-              </div>
+                </Chip>
+              </ChipGroup>
+              {historyRangePreset === 'custom' && (
+                <DateRangeInputs
+                  from={historyFrom}
+                  to={historyTo}
+                  onChange={(f, t) => {
+                    setHistoryFrom(f);
+                    setHistoryTo(t);
+                  }}
+                />
+              )}
               <div className="text-white/60 text-sm">
                 <strong className="text-white">{historyDaysWithAttendance}</strong>
                 {' / '}

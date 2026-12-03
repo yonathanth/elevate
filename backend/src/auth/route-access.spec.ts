@@ -110,7 +110,12 @@ describe('route access', () => {
     }
     const byMember = transactions.find((r) => r.id === 'TransactionsController.findByMember');
     expect(byMember?.permissions).toEqual(['finance.view', 'members.payments.view']);
-    for (const id of ['DashboardController.getRevenue', 'DashboardController.getMemberGrowth']) {
+    for (const id of [
+      'DashboardController.getRevenue',
+      'DashboardController.getMemberGrowth',
+      'DashboardController.getAnalytics',
+      'DashboardController.getAnalyticsPeople',
+    ]) {
       expect(all.find((x) => x.id === id)?.permissions).toEqual(['dashboard.business']);
     }
   });

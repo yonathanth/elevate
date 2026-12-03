@@ -15,12 +15,63 @@ import { notificationIcon, notifyNotificationsChanged, onNotificationsChanged, t
 import { useAuth } from '@/contexts/AuthContext';
 import Icon from '@/components/ui/Icon';
 import { GYM_TZ } from '@/lib/dates';
+import Modal, { ActiveChip, Chip, ChipGroup, ClearAll, FilterFooter, FiltersButton, ResultCount, SingleChoice, useLiveCount } from '@/components/ui/Modal';
+
+interface NotificationFilter {
+  unreadOnly: boolean;
+  type: NotificationType | null;
+}
+
+/** Read state and type in one dialog; the footer counts the matches first. */
+function NotificationFilterModal({
+  initial,
+  types,
+  onApply,
+  onClose,
+}: {
+  initial: NotificationFilter;
+  types: NotificationType[];
+  onApply: (f: NotificationFilter) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<NotificationFilter>(initial);
+  const count = useLiveCount(JSON.stringify(draft), () =>
+    notificationsApi
+      .list({ page: 1, limit: 1, unread: draft.unreadOnly || undefined, type: draft.type ?? undefined })
+      .then((r) => r.total),
+  );
+  return (
+    <Modal
+      title="Filter notifications"
+      onClose={onClose}
+      headerAction={(draft.unreadOnly || draft.type) && <ClearAll onClick={() => setDraft({ unreadOnly: false, type: null })} />}
+      footer={<FilterFooter count={count} noun={['notification', 'notifications']} onCancel={onClose} onApply={() => onApply(draft)} />}
+    >
+      <div className="space-y-5">
+        <ChipGroup title="Show">
+          <Chip on={!draft.unreadOnly} onClick={() => setDraft((d) => ({ ...d, unreadOnly: false }))}>
+            All
+          </Chip>
+          <Chip on={draft.unreadOnly} onClick={() => setDraft((d) => ({ ...d, unreadOnly: true }))}>
+            Unread only
+          </Chip>
+        </ChipGroup>
+        <SingleChoice
+          title="Type"
+          value={draft.type}
+          onChange={(type) => setDraft((d) => ({ ...d, type }))}
+          options={types.map((t) => ({ value: t, label: NOTIFICATION_TYPE_LABELS[t] }))}
+        />
+      </div>
+    </Modal>
+  );
+}
 
 const PAGE_SIZE = 20;
 
 const SUBTITLES: Record<string, string> = {
-  admin: 'Payments, membership changes and messages from the team, as they happen',
-  supervisor: 'Membership changes and messages from the team, as they happen',
+  admin: 'Payments, memberships and team messages',
+  supervisor: 'Memberships and team messages',
 };
 
 /** What this account can receive; payment alerts are admin-only (the API enforces it). */
@@ -43,6 +94,7 @@ export default function NotificationsView({ children }: { children?: ReactNode }
   const [page, setPage] = useState(1);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [type, setType] = useState<NotificationType | ''>('');
+  const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -125,33 +177,26 @@ export default function NotificationsView({ children }: { children?: ReactNode }
 
       {managing && <ManageModal onClose={() => setManaging(false)} />}
 
-      <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-4 flex flex-col sm:flex-row gap-4">
-        <div className="flex rounded-lg bg-surface-dark-lighter p-1">
-          {[false, true].map((u) => (
-            <button
-              key={String(u)}
-              onClick={() => setUnreadOnly(u)}
-              className={`px-4 h-8 rounded-md text-sm transition-colors ${
-                unreadOnly === u ? 'bg-primary text-black font-medium' : 'text-white/60 hover:text-white'
-              }`}
-            >
-              {u ? 'Unread' : 'All'}
-            </button>
-          ))}
-        </div>
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value as NotificationType | '')}
-          className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50"
-        >
-          <option value="">All types</option>
-          {visibleTypes.map((t) => (
-            <option key={t} value={t}>
-              {NOTIFICATION_TYPE_LABELS[t]}
-            </option>
-          ))}
-        </select>
+      {/* One Filters button, then what is applied */}
+      <div className="flex flex-wrap items-center gap-2">
+        <FiltersButton count={(unreadOnly ? 1 : 0) + (type ? 1 : 0)} onClick={() => setShowFilters(true)} />
+        {unreadOnly && <ActiveChip label="Unread only" onRemove={() => setUnreadOnly(false)} />}
+        {type && <ActiveChip label={NOTIFICATION_TYPE_LABELS[type]} onRemove={() => setType('')} />}
+        <ResultCount total={loading ? undefined : total} noun={['notification', 'notifications']} />
       </div>
+
+      {showFilters && (
+        <NotificationFilterModal
+          initial={{ unreadOnly, type: type || null }}
+          types={visibleTypes}
+          onClose={() => setShowFilters(false)}
+          onApply={(f) => {
+            setUnreadOnly(f.unreadOnly);
+            setType(f.type ?? '');
+            setShowFilters(false);
+          }}
+        />
+      )}
 
       <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter overflow-hidden">
         {error ? (

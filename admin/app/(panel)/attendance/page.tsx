@@ -12,6 +12,10 @@ import DataTable, { Pagination, type Column } from '@/components/admin/DataTable
 import StatsCard from '@/components/admin/StatsCard';
 import Icon from '@/components/ui/Icon';
 import { GYM_TZ } from '@/lib/dates';
+import { isOpenPeriod, period, periodInvalid, periodLabel, type Period } from '@/lib/periods';
+import Modal, { ActiveChip, FilterFooter, FiltersButton, PeriodPicker, ResultCount, useLiveCount } from '@/components/ui/Modal';
+
+const ALL_TIME = (): Period => period('all');
 
 export default function AttendancePage() {
   const [attendance, setAttendance] = useState<PaginatedResponse<Attendance> | null>(null);
@@ -19,7 +23,8 @@ export default function AttendancePage() {
   const [today, setToday] = useState<TodayAttendance | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
-  const [dateFilter, setDateFilter] = useState('');
+  const [range, setRange] = useState<Period>(ALL_TIME);
+  const [showFilters, setShowFilters] = useState(false);
   const limit = 10;
 
   const fetchAttendance = useCallback(async () => {
@@ -28,8 +33,8 @@ export default function AttendancePage() {
       const data = await attendanceApi.getAll({
         page,
         limit,
-        startDate: dateFilter || undefined,
-        endDate: dateFilter || undefined,
+        startDate: range.from || undefined,
+        endDate: range.to || undefined,
       });
       setAttendance(data);
     } catch (err) {
@@ -37,7 +42,7 @@ export default function AttendancePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, dateFilter]);
+  }, [page, range]);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -143,19 +148,13 @@ export default function AttendancePage() {
     },
   ];
 
-  const handleFilter = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPage(1);
-    fetchAttendance();
-  };
-
   return (
     <div className="space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-white text-2xl font-bold">Attendance</h1>
-          <p className="text-white/60 mt-1">Track member check-ins and attendance patterns</p>
+          <p className="text-white/60 mt-1">Member check-ins</p>
         </div>
       </div>
 
@@ -230,42 +229,34 @@ export default function AttendancePage() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-4">
-        <form onSubmit={handleFilter} className="flex flex-col sm:flex-row gap-4">
-          <div className="flex-1 relative">
-            <Icon name="calendar_today" className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
-            <input
-              type="date"
-              value={dateFilter}
-              onChange={(e) => {
-                setDateFilter(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Filter by date..."
-              className="w-full h-10 pl-10 pr-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white placeholder:text-white/40 focus:outline-none focus:border-primary/50 transition-colors"
-            />
-          </div>
-          {dateFilter && (
-            <button
-              type="button"
-              onClick={() => {
-                setDateFilter('');
-                setPage(1);
-              }}
-              className="h-10 px-4 bg-surface-dark-lighter text-white/60 rounded-lg hover:text-white transition-colors"
-            >
-              Clear
-            </button>
-          )}
-          <button
-            type="submit"
-            className="h-10 px-6 bg-primary text-black font-medium rounded-lg hover:bg-primary/90 transition-colors"
-          >
-            Filter
-          </button>
-        </form>
+      {/* One Filters button, then what is applied */}
+      <div className="flex flex-wrap items-center gap-2">
+        <FiltersButton count={isOpenPeriod(range) ? 0 : 1} onClick={() => setShowFilters(true)} />
+        <ActiveChip
+          label={periodLabel(range)}
+          onRemove={
+            isOpenPeriod(range)
+              ? undefined
+              : () => {
+                  setRange(ALL_TIME());
+                  setPage(1);
+                }
+          }
+        />
+        <ResultCount total={attendance?.meta.total} noun={['check-in', 'check-ins']} />
       </div>
+
+      {showFilters && (
+        <AttendanceFilterModal
+          initial={range}
+          onClose={() => setShowFilters(false)}
+          onApply={(p) => {
+            setRange(p);
+            setPage(1);
+            setShowFilters(false);
+          }}
+        />
+      )}
 
       {/* Attendance Table */}
       <div>
@@ -288,3 +279,35 @@ export default function AttendancePage() {
   );
 }
 
+/** The period of check-ins to list; the footer counts them before applying. */
+function AttendanceFilterModal({
+  initial,
+  onApply,
+  onClose,
+}: {
+  initial: Period;
+  onApply: (p: Period) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<Period>(initial);
+  const invalid = periodInvalid(draft);
+  const count = useLiveCount(
+    `${draft.from}|${draft.to}`,
+    () =>
+      attendanceApi
+        .getAll({ page: 1, limit: 1, startDate: draft.from || undefined, endDate: draft.to || undefined })
+        .then((r) => r.meta.total),
+    !invalid,
+  );
+  return (
+    <Modal
+      title="Filter check-ins"
+      onClose={onClose}
+      footer={
+        <FilterFooter count={count} noun={['check-in', 'check-ins']} onCancel={onClose} onApply={() => onApply(draft)} disabled={invalid} />
+      }
+    >
+      <PeriodPicker value={draft} onChange={setDraft} presets={['today', 'week', 'month', '7d', '30d', 'all']} />
+    </Modal>
+  );
+}

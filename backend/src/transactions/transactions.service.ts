@@ -6,6 +6,7 @@ import { PaymentMethod } from '../entities/payment-method.entity';
 import { Notification } from '../entities/notification.entity';
 import { SyncRecord } from '../entities/sync-record.entity';
 import { countedFinance, paidIncome } from '../common/finance';
+import { gymDayRange, gymMonthStart } from '../common/gym-time';
 import { TransactionQueryDto } from './dto/transaction-query.dto';
 import { TransactionNoteWebDto, TransactionStatsDto, TransactionWebDto } from './dto/transaction-response.dto';
 import { PaginatedResponseDto, createPaginatedResponse } from '../common/dto/pagination.dto';
@@ -139,15 +140,8 @@ export class TransactionsService {
       queryBuilder.andWhere(sourceCondition(source));
     }
 
-    // Date range filter
-    if (startDate) {
-      queryBuilder.andWhere('transaction.transactionDate >= :startDate', { startDate: new Date(startDate) });
-    }
-    if (endDate) {
-      const endDateTime = new Date(endDate);
-      endDateTime.setHours(23, 59, 59, 999);
-      queryBuilder.andWhere('transaction.transactionDate <= :endDate', { endDate: endDateTime });
-    }
+    // Date range filter: whole gym days (common/gym-time), end inclusive.
+    this.applyDayRange(queryBuilder, startDate, endDate);
 
     // Sorting
     const validSortFields = ['transactionDate', 'amount', 'createdAt'];
@@ -315,21 +309,20 @@ export class TransactionsService {
       });
     }
 
-    if (query.startDate) {
-      queryBuilder.andWhere('transaction.transactionDate >= :startDate', {
-        startDate: new Date(query.startDate),
-      });
-    }
-
-    if (query.endDate) {
-      const endDateTime = new Date(query.endDate);
-      endDateTime.setHours(23, 59, 59, 999);
-      queryBuilder.andWhere('transaction.transactionDate <= :endDate', {
-        endDate: endDateTime,
-      });
-    }
+    this.applyDayRange(queryBuilder, query.startDate, query.endDate);
 
     return queryBuilder;
+  }
+
+  /** Limits to gym days startDate..endDate inclusive (YYYY-MM-DD or ISO; either open). */
+  private applyDayRange(
+    queryBuilder: SelectQueryBuilder<Transaction>,
+    startDate?: string,
+    endDate?: string,
+  ): void {
+    const { start, end } = gymDayRange(startDate?.slice(0, 10), endDate?.slice(0, 10));
+    if (start) queryBuilder.andWhere('transaction.transactionDate >= :rangeStart', { rangeStart: start });
+    if (end) queryBuilder.andWhere('transaction.transactionDate < :rangeEnd', { rangeEnd: end });
   }
 
   /**
@@ -343,8 +336,10 @@ export class TransactionsService {
     const y = now.getUTCFullYear();
     const m = now.getUTCMonth();
     const d = now.getUTCDate();
-    const startOfMonth = new Date(Date.UTC(y, m, 1));
-    const startOfLastMonth = new Date(Date.UTC(y, m - 1, 1));
+    // The gym's months, not UTC ones: the first three hours of a month in Addis are
+    // still the previous month in UTC.
+    const startOfMonth = gymMonthStart(0, now);
+    const startOfLastMonth = gymMonthStart(1, now);
 
     const inflowsWhere =
       `(${paidIncome('transaction')} OR (transaction.transactionType = 'positive_return' AND ${countedFinance('transaction')}))`;

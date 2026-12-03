@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, MoreThanOrEqual, LessThanOrEqual } from 'typeorm';
+import { Repository, And, MoreThanOrEqual, LessThan } from 'typeorm';
 import { Attendance } from '../entities/attendance.entity';
 import { AttendanceQueryDto } from './dto/attendance-query.dto';
 import { AttendanceStatsDto, TodayAttendanceDto } from './dto/attendance-response.dto';
 import { PaginatedResponseDto, createPaginatedResponse } from '../common/dto/pagination.dto';
+import { addDays, gymDay, gymDayRange, gymDayStart, gymMonthStart } from '../common/gym-time';
 
 @Injectable()
 export class AttendanceService {
@@ -24,45 +25,13 @@ export class AttendanceService {
       queryBuilder.andWhere('attendance.memberId = :memberId', { memberId });
     }
 
-    // Date filter (specific date) - use UTC to match database timestamptz
-    if (date) {
-      const dateObj = typeof date === 'string' ? new Date(date) : date;
-      const dateStart = new Date(Date.UTC(
-        dateObj.getUTCFullYear(),
-        dateObj.getUTCMonth(),
-        dateObj.getUTCDate(),
-        0, 0, 0, 0
-      ));
-      const dateEnd = new Date(Date.UTC(
-        dateObj.getUTCFullYear(),
-        dateObj.getUTCMonth(),
-        dateObj.getUTCDate(),
-        23, 59, 59, 999
-      ));
-      queryBuilder.andWhere('attendance.date BETWEEN :dateStart AND :dateEnd', { dateStart, dateEnd });
-    }
-
-    // Date range filter - use UTC to match database timestamptz
-    if (startDate && !date) {
-      const startDateObj = typeof startDate === 'string' ? new Date(startDate) : startDate;
-      const utcStart = new Date(Date.UTC(
-        startDateObj.getUTCFullYear(),
-        startDateObj.getUTCMonth(),
-        startDateObj.getUTCDate(),
-        0, 0, 0, 0
-      ));
-      queryBuilder.andWhere('attendance.date >= :startDate', { startDate: utcStart });
-    }
-    if (endDate && !date) {
-      const endDateObj = typeof endDate === 'string' ? new Date(endDate) : endDate;
-      const utcEnd = new Date(Date.UTC(
-        endDateObj.getUTCFullYear(),
-        endDateObj.getUTCMonth(),
-        endDateObj.getUTCDate(),
-        23, 59, 59, 999
-      ));
-      queryBuilder.andWhere('attendance.date <= :endDate', { endDate: utcEnd });
-    }
+    // Dates are the gym's calendar days (common/gym-time), one day or a range.
+    const ymd = (v: string | Date) => (typeof v === 'string' ? v : v.toISOString()).slice(0, 10);
+    const { start, end } = date
+      ? gymDayRange(ymd(date), ymd(date))
+      : gymDayRange(startDate ? ymd(startDate) : undefined, endDate ? ymd(endDate) : undefined);
+    if (start) queryBuilder.andWhere('attendance.date >= :rangeStart', { rangeStart: start });
+    if (end) queryBuilder.andWhere('attendance.date < :rangeEnd', { rangeEnd: end });
 
     // Sorting
     const validSortFields = ['date', 'createdAt'];
@@ -93,11 +62,10 @@ export class AttendanceService {
   }
 
   async getToday(): Promise<TodayAttendanceDto> {
-    const now = new Date();
-    // Get today's date in UTC
-    const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const tomorrow = new Date(today);
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    // Today in the gym, not in UTC.
+    const day = gymDay();
+    const today = gymDayStart(day);
+    const tomorrow = gymDayStart(addDays(day, 1));
 
     const attendanceRecords = await this.attendanceRepository
       .createQueryBuilder('attendance')
@@ -119,24 +87,23 @@ export class AttendanceService {
   }
 
   async getStats(): Promise<AttendanceStatsDto> {
-    const now = new Date();
-    // Use UTC dates to match database timestamptz storage
-    const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const tomorrow = new Date(today);
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    
-    // Start of week (Sunday = 0)
-    const startOfWeek = new Date(today);
-    const dayOfWeek = now.getUTCDay();
-    startOfWeek.setUTCDate(startOfWeek.getUTCDate() - dayOfWeek);
-    
-    const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    // Gym days, weeks and months (common/gym-time), not UTC ones.
+    const day = gymDay();
+    const today = gymDayStart(day);
+    const tomorrow = gymDayStart(addDays(day, 1));
+
+    // Start of week (Sunday = 0), as before.
+    const dayOfWeek = new Date(`${day}T00:00:00Z`).getUTCDay();
+    const startOfWeek = gymDayStart(addDays(day, -dayOfWeek));
+
+    const startOfMonth = gymMonthStart();
 
     const [total, todayCount, thisWeekCount, thisMonthCount] = await Promise.all([
       this.attendanceRepository.count(),
       this.attendanceRepository.count({
         where: {
-          date: Between(today, tomorrow),
+          // End-exclusive: a check-in at the next midnight belongs to tomorrow.
+          date: And(MoreThanOrEqual(today), LessThan(tomorrow)),
         },
       }),
       this.attendanceRepository.count({
@@ -154,26 +121,20 @@ export class AttendanceService {
     // Get last 7 days breakdown
     const last7Days: { date: string; count: number }[] = [];
     for (let i = 0; i < 7; i++) {
-      const date = new Date(today);
-      date.setUTCDate(date.getUTCDate() - i);
-      const nextDate = new Date(date);
-      nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+      const label = addDays(day, -i);
+      const count = await this.attendanceRepository
+        .createQueryBuilder('attendance')
+        .where('attendance.date >= :from AND attendance.date < :to', {
+          from: gymDayStart(label),
+          to: gymDayStart(addDays(label, 1)),
+        })
+        .getCount();
 
-      const count = await this.attendanceRepository.count({
-        where: {
-          date: Between(date, nextDate),
-        },
-      });
-
-      last7Days.push({
-        date: date.toISOString().split('T')[0],
-        count,
-      });
+      last7Days.push({ date: label, count });
     }
 
     // Calculate average daily (last 30 days)
-    const thirtyDaysAgo = new Date(today);
-    thirtyDaysAgo.setUTCDate(thirtyDaysAgo.getUTCDate() - 30);
+    const thirtyDaysAgo = gymDayStart(addDays(day, -30));
     const last30DaysCount = await this.attendanceRepository.count({
       where: {
         date: MoreThanOrEqual(thirtyDaysAgo),

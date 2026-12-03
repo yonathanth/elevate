@@ -67,7 +67,7 @@ export default function AdminProfilePage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-white text-2xl font-bold">Profile</h1>
-        <p className="text-white/60 mt-1">Your sign-in and contact details.</p>
+        <p className="text-white/60 mt-1">Your sign-in and contact details</p>
       </div>
 
       {/* Account Overview */}
@@ -96,7 +96,7 @@ export default function AdminProfilePage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@elevategym.com"
+              placeholder="you@elevateplc.com"
               required={!!user?.email}
               className={inputClass}
             />

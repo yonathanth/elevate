@@ -3,9 +3,9 @@ name: Deploy Elevate
 # One push to master deploys all three apps to the VPS. Each app is rebuilt only when its
 # folder changed since its last successful deploy; "Run workflow" by hand rebuilds all.
 #
-#   website  → pm2 "elevate-website"  port 3100  (elevate.gomoxie.app)
-#   admin    → pm2 "elevate-admin"    port 3101  (admin.elevate.gomoxie.app)
-#   backend  → pm2 "elevate-api"      port 4100  (api.elevate.gomoxie.app)
+#   website  → pm2 "elevate-website"  port 3100  (elevateplc.com)
+#   admin    → pm2 "elevate-admin"    port 3101  (admin.elevateplc.com)
+#   backend  → pm2 "elevate-api"      port 4100  (api.elevateplc.com)
 #
 # Env files live only on the server (never in git): backend/.env,
 # admin/.env.production, website/.env.production. See deploy/README.md.

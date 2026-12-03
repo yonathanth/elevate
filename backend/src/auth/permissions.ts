@@ -40,7 +40,7 @@ export const PERMISSIONS: readonly PermissionDef[] = [
     key: 'dashboard.business',
     area: 'Dashboard',
     action: 'view',
-    label: 'Business figures (total members, growth, revenue)',
+    label: 'Business figures and Analytics (total members, growth, revenue)',
     grantableTo: SUPERVISOR,
   },
 

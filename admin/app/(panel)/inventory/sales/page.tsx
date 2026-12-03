@@ -11,23 +11,66 @@ import {
 } from '@/lib/api';
 import DataTable, { Pagination, type Column } from '@/components/admin/DataTable';
 import StatsCard from '@/components/admin/StatsCard';
-import { dayValue, describeQty, formatEtb, formatWhen } from '@/lib/inventory';
+import { describeQty, formatEtb, formatWhen } from '@/lib/inventory';
 import FinanceFromTag from '@/components/admin/FinanceFromTag';
 import Icon from '@/components/ui/Icon';
-import { gymTodayLocal } from '@/lib/dates';
+import { period, periodInvalid, periodLabel as periodLabelOf, type Period } from '@/lib/periods';
+import Modal, { ActiveChip, Chip, ChipGroup, FilterFooter, FiltersButton, PeriodPicker, useLiveCount } from '@/components/ui/Modal';
 
-type Preset = 'today' | 'month' | 'year' | 'custom';
+interface SalesFilter {
+  range: Period;
+  granularity: ReportGranularity;
+}
 
-const selectClass =
-  'h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors';
+const GRANULARITY_LABELS: Record<ReportGranularity, string> = { day: 'By day', month: 'By month', year: 'By year' };
 
-function rangeFor(preset: Exclude<Preset, 'custom'>): { startDate: string; endDate: string; granularity: ReportGranularity } {
-  const today = gymTodayLocal();
-  if (preset === 'today') return { startDate: dayValue(today), endDate: dayValue(today), granularity: 'day' };
-  if (preset === 'month') {
-    return { startDate: dayValue(new Date(today.getFullYear(), today.getMonth(), 1)), endDate: dayValue(today), granularity: 'day' };
-  }
-  return { startDate: dayValue(new Date(today.getFullYear(), 0, 1)), endDate: dayValue(today), granularity: 'month' };
+/** Long ranges read better grouped by month. */
+function defaultGranularity(p: Period): ReportGranularity {
+  return p.key === 'year' || p.key === 'all' ? 'month' : 'day';
+}
+
+/** Period and grouping in one dialog; the footer counts the sales first. */
+function SalesFilterModal({
+  initial,
+  onApply,
+  onClose,
+}: {
+  initial: SalesFilter;
+  onApply: (f: SalesFilter) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<SalesFilter>(initial);
+  const invalid = periodInvalid(draft.range);
+  const count = useLiveCount(
+    `${draft.range.from}|${draft.range.to}`,
+    () =>
+      inventoryApi
+        .sales({ page: 1, limit: 1, startDate: draft.range.from || undefined, endDate: draft.range.to || undefined })
+        .then((r) => r.meta.total),
+    !invalid,
+  );
+  return (
+    <Modal
+      title="Filter inventory sales"
+      onClose={onClose}
+      footer={<FilterFooter count={count} noun={['sale', 'sales']} onCancel={onClose} onApply={() => onApply(draft)} disabled={invalid} />}
+    >
+      <div className="space-y-5">
+        <PeriodPicker
+          value={draft.range}
+          onChange={(range) => setDraft({ range, granularity: range.key === 'custom' ? draft.granularity : defaultGranularity(range) })}
+          presets={['today', 'week', 'month', 'year', 'all']}
+        />
+        <ChipGroup title="Group by">
+          {(Object.keys(GRANULARITY_LABELS) as ReportGranularity[]).map((g) => (
+            <Chip key={g} on={draft.granularity === g} onClick={() => setDraft((d) => ({ ...d, granularity: g }))}>
+              {GRANULARITY_LABELS[g]}
+            </Chip>
+          ))}
+        </ChipGroup>
+      </div>
+    </Modal>
+  );
 }
 
 function periodLabel(period: string, granularity: ReportGranularity): string {
@@ -40,27 +83,18 @@ function periodLabel(period: string, granularity: ReportGranularity): string {
 }
 
 export default function InventorySalesPage() {
-  const initial = rangeFor('month');
-  const [preset, setPreset] = useState<Preset>('month');
-  const [startDate, setStartDate] = useState(initial.startDate);
-  const [endDate, setEndDate] = useState(initial.endDate);
-  const [granularity, setGranularity] = useState<ReportGranularity>(initial.granularity);
+  const [filter, setFilter] = useState<SalesFilter>(() => ({ range: period('month'), granularity: 'day' }));
+  const [showFilters, setShowFilters] = useState(false);
+  const { granularity } = filter;
+  const startDate = filter.range.from;
+  const endDate = filter.range.to;
+  const isDefault = filter.range.key === 'month' && granularity === 'day';
   const [report, setReport] = useState<InventoryReport | null>(null);
   const [sales, setSales] = useState<PaginatedResponse<InventorySale> | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [salesLoading, setSalesLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const choosePreset = (p: Preset) => {
-    setPreset(p);
-    setPage(1);
-    if (p === 'custom') return;
-    const r = rangeFor(p);
-    setStartDate(r.startDate);
-    setEndDate(r.endDate);
-    setGranularity(r.granularity);
-  };
 
   const loadReport = useCallback(async () => {
     setLoading(true);
@@ -162,53 +196,39 @@ export default function InventorySalesPage() {
           </Link>
           <h1 className="text-white text-2xl font-bold mt-1">Inventory sales</h1>
           <p className="text-white/60 mt-1">
-            Sales booked from staff stock reports. They are part of the income on the Transactions page, shown here on
-            their own.
+            Sales from staff stock reports
           </p>
           <FinanceFromTag className="mt-2" />
         </div>
       </div>
 
-      <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-4 flex flex-col lg:flex-row gap-3">
-        <select value={preset} onChange={(e) => choosePreset(e.target.value as Preset)} className={selectClass} aria-label="Range">
-          <option value="today">Today</option>
-          <option value="month">This month</option>
-          <option value="year">This year</option>
-          <option value="custom">Custom</option>
-        </select>
-        <input
-          type="date"
-          value={startDate}
-          onChange={(e) => {
-            setPreset('custom');
-            setStartDate(e.target.value);
-            setPage(1);
-          }}
-          className={selectClass}
-          aria-label="From"
+      {/* One Filters button, then what is applied */}
+      <div className="flex flex-wrap items-center gap-2">
+        <FiltersButton count={isDefault ? 0 : 1} onClick={() => setShowFilters(true)} />
+        <ActiveChip
+          label={`${periodLabelOf(filter.range)} · ${GRANULARITY_LABELS[granularity].toLowerCase()}`}
+          onRemove={
+            isDefault
+              ? undefined
+              : () => {
+                  setFilter({ range: period('month'), granularity: 'day' });
+                  setPage(1);
+                }
+          }
         />
-        <input
-          type="date"
-          value={endDate}
-          onChange={(e) => {
-            setPreset('custom');
-            setEndDate(e.target.value);
-            setPage(1);
-          }}
-          className={selectClass}
-          aria-label="To"
-        />
-        <select
-          value={granularity}
-          onChange={(e) => setGranularity(e.target.value as ReportGranularity)}
-          className={selectClass}
-          aria-label="Group by"
-        >
-          <option value="day">By day</option>
-          <option value="month">By month</option>
-          <option value="year">By year</option>
-        </select>
       </div>
+
+      {showFilters && (
+        <SalesFilterModal
+          initial={filter}
+          onClose={() => setShowFilters(false)}
+          onApply={(f) => {
+            setFilter(f);
+            setPage(1);
+            setShowFilters(false);
+          }}
+        />
+      )}
 
       {error && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-200 text-sm">Could not load: {error}</div>

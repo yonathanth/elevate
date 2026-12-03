@@ -12,6 +12,7 @@ import StatsCard from '@/components/admin/StatsCard';
 import { useAuth } from '@/contexts/AuthContext';
 import FinanceFromTag from '@/components/admin/FinanceFromTag';
 import Icon from '@/components/ui/Icon';
+import RecentPayments from '@/components/admin/RecentPayments';
 
 export default function DashboardPage() {
   // Business figures (member totals, growth, revenue) need dashboard.business; the
@@ -84,7 +85,7 @@ export default function DashboardPage() {
       {/* Header */}
       <div>
         <h1 className="text-white text-2xl font-bold">Dashboard</h1>
-        <p className="text-white/60 mt-1">Welcome back! Here&apos;s your gym overview.</p>
+        <p className="text-white/60 mt-1">Your gym at a glance</p>
         <FinanceFromTag className="mt-2" />
       </div>
 
@@ -94,11 +95,13 @@ export default function DashboardPage() {
           [...Array(4)].map((_, i) => (
             <div
               key={i}
-              className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-6 animate-pulse"
+              className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-4 animate-pulse flex items-center gap-3"
             >
-              <div className="size-12 rounded-xl bg-surface-dark-lighter mb-4" />
-              <div className="h-4 bg-surface-dark-lighter rounded w-1/2 mb-2" />
-              <div className="h-8 bg-surface-dark-lighter rounded w-3/4" />
+              <div className="size-10 shrink-0 rounded-lg bg-surface-dark-lighter" />
+              <div className="flex-1">
+                <div className="h-3 bg-surface-dark-lighter rounded w-1/2 mb-2" />
+                <div className="h-6 bg-surface-dark-lighter rounded w-3/4" />
+              </div>
             </div>
           ))
         ) : (
@@ -192,44 +195,10 @@ export default function DashboardPage() {
       </div>
       )}
 
-      {/* Quick Stats - Revenue by Category & Member Growth (business figures) */}
+      {/* Latest payments (needs finance.view, like the Transactions page) & Member Growth */}
       {isAdmin && (
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {/* Revenue by Category */}
-        <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-6">
-          <h3 className="text-white font-semibold mb-4 flex items-center gap-2">
-            <Icon name="category" className="text-orange-400" />
-            Revenue by Category
-          </h3>
-          {isLoading ? (
-            <div className="space-y-2">
-              {[...Array(4)].map((_, i) => (
-                <div key={i} className="h-8 bg-surface-dark-lighter rounded animate-pulse" />
-              ))}
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {revenue?.byCategory && revenue.byCategory.length > 0 ? (
-                revenue.byCategory
-                  .sort((a, b) => b.revenue - a.revenue)
-                  .slice(0, 4)
-                  .map((item, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between py-2 border-b border-surface-dark-lighter last:border-0"
-                    >
-                      <span className="text-white/80 capitalize">{item.category}</span>
-                      <span className="text-orange-400 font-medium">
-                        {formatCurrency(item.revenue)}
-                      </span>
-                    </div>
-                  ))
-              ) : (
-                <p className="text-white/40 text-sm">No revenue data by category</p>
-              )}
-            </div>
-          )}
-        </div>
+        {can('finance.view') && <RecentPayments />}
 
         {/* Member Growth */}
         <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-6">

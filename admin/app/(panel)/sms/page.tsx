@@ -40,7 +40,7 @@ export default function SmsPage() {
         <div className="mb-6">
           <h1 className="text-white text-3xl font-bold mb-2">SMS</h1>
           <p className="text-white/60">
-            Send messages by hand. Automatic messages are set up in the desktop app, under Settings → SMS.
+            Send messages by hand. Automatic ones are set in the desktop app.
           </p>
         </div>
 

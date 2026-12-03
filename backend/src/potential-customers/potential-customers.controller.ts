@@ -123,11 +123,13 @@ export class PotentialCustomersController {
     @Query('status') status?: 'pending' | 'converted' | 'ignored',
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
+    @Query('search') search?: string,
   ): Promise<{ data: PotentialCustomerResponseDto[]; total: number }> {
     return this.potentialCustomersService.findAll(
       status,
       limit ? parseInt(limit.toString(), 10) : undefined,
       offset ? parseInt(offset.toString(), 10) : undefined,
+      search,
     );
   }
 }

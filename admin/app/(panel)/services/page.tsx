@@ -9,12 +9,14 @@ import {
 } from '@/lib/api';
 import StatsCard from '@/components/admin/StatsCard';
 import Icon from '@/components/ui/Icon';
+import Modal, { ActiveChip, FilterFooter, FiltersButton, ResultCount, SingleChoice } from '@/components/ui/Modal';
 
 export default function ServicesPage() {
   const [services, setServices] = useState<PaginatedResponse<Service> | null>(null);
   const [stats, setStats] = useState<ServiceStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState<string>('');
+  const [showFilters, setShowFilters] = useState(false);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-ET', {
@@ -78,7 +80,7 @@ export default function ServicesPage() {
       {/* Header */}
       <div>
         <h1 className="text-white text-2xl font-bold">Services</h1>
-        <p className="text-white/60 mt-1">Manage gym membership plans and services</p>
+        <p className="text-white/60 mt-1">Membership plans and services</p>
       </div>
 
       {/* Stats Grid */}
@@ -109,31 +111,25 @@ export default function ServicesPage() {
         />
       </div>
 
-      {/* Filters */}
-      <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-4">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors"
-          >
-            <option value="">All Categories</option>
-            {stats?.byCategory.map((cat) => (
-              <option key={cat.category} value={cat.category}>
-                {cat.category} ({cat.count})
-              </option>
-            ))}
-          </select>
-          {categoryFilter && (
-            <button
-              onClick={() => setCategoryFilter('')}
-              className="h-10 px-4 bg-surface-dark-lighter text-white/60 rounded-lg hover:text-white transition-colors"
-            >
-              Clear
-            </button>
-          )}
-        </div>
+      {/* One Filters button, then what is applied */}
+      <div className="flex flex-wrap items-center gap-2">
+        <FiltersButton count={categoryFilter ? 1 : 0} onClick={() => setShowFilters(true)} />
+        {categoryFilter && <ActiveChip label={categoryFilter} onRemove={() => setCategoryFilter('')} />}
+        <ResultCount total={isLoading ? undefined : services?.data.length} noun={['service', 'services']} />
       </div>
+
+      {showFilters && (
+        <ServiceFilterModal
+          initial={categoryFilter || null}
+          categories={stats?.byCategory ?? []}
+          total={stats?.total}
+          onClose={() => setShowFilters(false)}
+          onApply={(c) => {
+            setCategoryFilter(c ?? '');
+            setShowFilters(false);
+          }}
+        />
+      )}
 
       {/* Services Grid */}
       {isLoading ? (
@@ -222,4 +218,34 @@ export default function ServicesPage() {
   );
 }
 
-
+/** Category in a dialog; the counts come from the services stats, so no extra request. */
+function ServiceFilterModal({
+  initial,
+  categories,
+  total,
+  onApply,
+  onClose,
+}: {
+  initial: string | null;
+  categories: Array<{ category: string; count: number }>;
+  total: number | undefined;
+  onApply: (c: string | null) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(initial);
+  const count = draft == null ? total : categories.find((c) => c.category === draft)?.count;
+  return (
+    <Modal
+      title="Filter services"
+      onClose={onClose}
+      footer={<FilterFooter count={count ?? undefined} noun={['service', 'services']} onCancel={onClose} onApply={() => onApply(draft)} />}
+    >
+      <SingleChoice
+        title="Category"
+        value={draft}
+        onChange={setDraft}
+        options={categories.map((c) => ({ value: c.category, label: `${c.category} · ${c.count}` }))}
+      />
+    </Modal>
+  );
+}

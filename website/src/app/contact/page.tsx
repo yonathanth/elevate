@@ -6,12 +6,14 @@ import ArrowButton from "@/components/ArrowButton";
 import ContactForm from "@/components/ContactForm";
 import SocialLinks from "@/components/SocialLinks";
 import { ADDRESS, MAPS_EMBED, MAPS_URL, PHONES } from "@/lib/contact";
+import { NEARBY_LINE } from "@/lib/site";
 import { CATEGORIES } from "@/lib/offerings";
 
 export const metadata: Metadata = {
-  title: "Contact — Elevate Gym",
+  title: "Contact & Directions, Mount Moriah Mall, Ayat",
   description:
-    "Visit Elevate Gym at Mount Moriah Mall, Ayat, Addis Ababa. Call, message or walk in, we're open 24/7.",
+    "Find Elevate Gym at Mount Moriah Mall, Ayat, Addis Ababa, close to Semit, CMC and Tafo. Call, message or walk in, any hour: we are open 24/7.",
+  alternates: { canonical: "/contact" },
 };
 
 function Label({ children }: { children: React.ReactNode }) {
@@ -58,7 +60,7 @@ export default function ContactPage(props: PageProps<"/contact">) {
           style={{ animationDelay: "200ms" }}
         >
           Questions about memberships, classes or the spa? Send us a message, give us a call, or
-          just walk in. Any hour, any day.
+          just walk in at Mount Moriah Mall in Ayat. Any hour, any day.
         </p>
       </section>
 
@@ -96,6 +98,7 @@ export default function ContactPage(props: PageProps<"/contact">) {
                       </span>
                     ))}
                   </address>
+                  <p className="mt-2 text-sm text-black/60">{NEARBY_LINE}</p>
                 </div>
 
                 <div>

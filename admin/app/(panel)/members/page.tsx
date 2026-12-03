@@ -2,12 +2,37 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { membersApi, Member, MemberStats, PaginatedResponse } from '@/lib/api';
+import { membersApi, servicesApi, Member, MemberStats, PaginatedResponse, Service } from '@/lib/api';
 import DataTable, { Pagination, type Column } from '@/components/admin/DataTable';
 import StatsCard from '@/components/admin/StatsCard';
 import { useAuth } from '@/contexts/AuthContext';
 import Icon from '@/components/ui/Icon';
 import { GYM_TZ } from '@/lib/dates';
+import Modal, {
+  ActiveChip,
+  ClearAll,
+  FilterFooter,
+  FiltersButton,
+  ResultCount,
+  SearchField,
+  SingleChoice,
+  useDebounced,
+  useLiveCount,
+} from '@/components/ui/Modal';
+
+type MemberStatus = 'active' | 'inactive' | 'frozen' | 'pending' | 'expired';
+const STATUS_OPTIONS: Array<{ value: MemberStatus; label: string; dot: string }> = [
+  { value: 'active', label: 'Active', dot: 'bg-emerald-400' },
+  { value: 'inactive', label: 'Inactive', dot: 'bg-red-400' },
+  { value: 'frozen', label: 'Frozen', dot: 'bg-sky-400' },
+  { value: 'pending', label: 'Pending', dot: 'bg-amber-400' },
+  { value: 'expired', label: 'Expired', dot: 'bg-white/40' },
+];
+
+interface MemberFilter {
+  status: MemberStatus | null;
+  serviceId: number | null;
+}
 
 export default function MembersPage() {
   const router = useRouter();
@@ -20,7 +45,10 @@ export default function MembersPage() {
   const [stats, setStats] = useState<MemberStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('');
+  const query = useDebounced(search.trim());
+  const [filter, setFilter] = useState<MemberFilter>({ status: null, serviceId: null });
+  const [showFilters, setShowFilters] = useState(false);
+  const [services, setServices] = useState<Service[]>([]);
   const [page, setPage] = useState(1);
   const limit = 10;
 
@@ -30,8 +58,9 @@ export default function MembersPage() {
       const data = await membersApi.getAll({
         page,
         limit,
-        search: search || undefined,
-        status: (statusFilter as 'active' | 'inactive' | 'frozen' | 'pending' | 'expired') || undefined,
+        search: query || undefined,
+        status: filter.status ?? undefined,
+        serviceId: filter.serviceId ?? undefined,
       });
       setMembers(data);
     } catch (err) {
@@ -39,7 +68,7 @@ export default function MembersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, search, statusFilter]);
+  }, [page, query, filter]);
 
   const fetchStats = useCallback(async () => {
     if (!showStats) return;
@@ -59,11 +88,18 @@ export default function MembersPage() {
     fetchStats();
   }, [fetchStats]);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    servicesApi
+      .getAll({ limit: 100 })
+      .then((r) => setServices(r.data))
+      .catch(() => {});
+  }, []);
+
+  const applyFilter = (f: MemberFilter) => {
+    setFilter(f);
     setPage(1);
-    fetchMembers();
   };
+  const serviceName = (id: number) => services.find((s) => s.id === id)?.name ?? 'Package';
 
   const getStatusBadge = (status: string) => {
     const styles: Record<string, string> = {
@@ -152,7 +188,7 @@ export default function MembersPage() {
         <div>
           <h1 className="text-white text-2xl font-bold">Members</h1>
           <p className="text-white/60 mt-1">
-            Manage your gym members and their subscriptions
+            Members and their subscriptions
           </p>
         </div>
       </div>
@@ -193,42 +229,41 @@ export default function MembersPage() {
       </div>
       )}
 
-      {/* Filters */}
-      <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-4">
-        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
-          <div className="flex-1 relative">
-            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, phone, or member ID..."
-              className="w-full h-10 pl-10 pr-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white placeholder:text-white/40 focus:outline-none focus:border-primary/50 transition-colors"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors"
-          >
-            <option value="">All Status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="frozen">Frozen</option>
-            <option value="pending">Pending</option>
-            <option value="expired">Expired</option>
-          </select>
-          <button
-            type="submit"
-            className="h-10 px-6 bg-primary text-black font-medium rounded-lg hover:bg-primary/90 transition-colors"
-          >
-            Search
-          </button>
-        </form>
+      {/* Search, one Filters button, then what is applied */}
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          placeholder="Search name, phone or email"
+        />
+        <FiltersButton count={(filter.status ? 1 : 0) + (filter.serviceId ? 1 : 0)} onClick={() => setShowFilters(true)} />
+        {filter.status && (
+          <ActiveChip
+            label={STATUS_OPTIONS.find((o) => o.value === filter.status)?.label ?? filter.status}
+            onRemove={() => applyFilter({ ...filter, status: null })}
+          />
+        )}
+        {filter.serviceId && (
+          <ActiveChip label={serviceName(filter.serviceId)} onRemove={() => applyFilter({ ...filter, serviceId: null })} />
+        )}
+        <ResultCount total={members?.meta.total} noun={['member', 'members']} />
       </div>
+
+      {showFilters && (
+        <MemberFilterModal
+          initial={filter}
+          search={query}
+          services={services}
+          onClose={() => setShowFilters(false)}
+          onApply={(f) => {
+            applyFilter(f);
+            setShowFilters(false);
+          }}
+        />
+      )}
 
       {/* Members Table */}
       <div>
@@ -257,3 +292,57 @@ export default function MembersPage() {
 
 
 
+
+/** Status and package in one dialog; the footer counts the matches before applying. */
+function MemberFilterModal({
+  initial,
+  search,
+  services,
+  onApply,
+  onClose,
+}: {
+  initial: MemberFilter;
+  /** The page's search, so the count matches what applying shows. */
+  search: string;
+  services: Service[];
+  onApply: (f: MemberFilter) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<MemberFilter>(initial);
+  const count = useLiveCount(JSON.stringify([draft, search]), () =>
+    membersApi
+      .getAll({
+        page: 1,
+        limit: 1,
+        search: search || undefined,
+        status: draft.status ?? undefined,
+        serviceId: draft.serviceId ?? undefined,
+      })
+      .then((r) => r.meta.total),
+  );
+  return (
+    <Modal
+      title="Filter members"
+      onClose={onClose}
+      headerAction={(draft.status || draft.serviceId) && <ClearAll onClick={() => setDraft({ status: null, serviceId: null })} />}
+      footer={<FilterFooter count={count} noun={['member', 'members']} onCancel={onClose} onApply={() => onApply(draft)} />}
+    >
+      <div className="space-y-5">
+        <SingleChoice
+          title="Status"
+          value={draft.status}
+          onChange={(status) => setDraft((d) => ({ ...d, status }))}
+          options={STATUS_OPTIONS}
+        />
+        {services.length > 0 && (
+          <SingleChoice
+            title="Package"
+            value={draft.serviceId}
+            onChange={(serviceId) => setDraft((d) => ({ ...d, serviceId }))}
+            options={services.map((s) => ({ value: s.id, label: s.name }))}
+          />
+        )}
+      </div>
+    </Modal>
+  );
+}

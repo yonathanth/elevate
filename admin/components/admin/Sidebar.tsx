@@ -18,6 +18,7 @@ const navSections: { label: string; items: NavItem[] }[] = [
     label: 'Overview',
     items: [
       { name: 'Dashboard', href: '/dashboard', icon: 'dashboard', permission: ['dashboard.operational', 'dashboard.business'] },
+      { name: 'Analytics', href: '/analytics', icon: 'analytics', permission: 'dashboard.business' },
       { name: 'Notifications', href: '/notifications', icon: 'notifications' },
     ],
   },

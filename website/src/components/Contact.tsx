@@ -1,5 +1,6 @@
 import ArrowButton from "./ArrowButton";
 import { ADDRESS, MAPS_EMBED, MAPS_URL, PHONES } from "@/lib/contact";
+import { NEARBY_LINE } from "@/lib/site";
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
@@ -32,6 +33,7 @@ export default function Contact() {
                   </span>
                 ))}
               </address>
+              <p className="mt-2 text-sm text-black/60">{NEARBY_LINE}</p>
             </div>
 
             <div>

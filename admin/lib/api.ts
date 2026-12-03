@@ -296,6 +296,8 @@ export interface MemberQuery extends PaginationQuery {
   status?: 'active' | 'inactive' | 'frozen' | 'pending' | 'expired';
   subscriptionStatus?: 'active' | 'pending' | 'inactive';
   serviceType?: string;
+  /** Website service (package) id. */
+  serviceId?: number;
 }
 
 export interface AttendanceQuery extends PaginationQuery {
@@ -527,7 +529,102 @@ export const authApi = {
 };
 
 // Dashboard API
+/** Period totals on the Analytics page; `previous` holds the same for the period before. */
+export interface AnalyticsTotals {
+  revenue: number;
+  new_members: number;
+  checkins: number;
+  renewals: number;
+  lapsed: number;
+  dropins: number;
+  addon_sales: number;
+}
+
+export interface AnalyticsPoint {
+  date: string;
+  value: number;
+}
+
+export interface AnalyticsSlice {
+  label: string;
+  value: number;
+}
+
+/** One package's share of new members or renewals. plan_id is the desktop's package id; 0 = none. */
+export interface AnalyticsPlanCount {
+  plan_id: number;
+  label: string;
+  count: number;
+  previous: number;
+}
+
+export interface AnalyticsPerson {
+  id: number;
+  full_name: string;
+  /** Null without members.contact.view. */
+  phone_number: string | null;
+  plan: string | null;
+  end_date: string;
+}
+
+/** The Analytics page for one gym-local date range, as the desktop's Analytics shows it. */
+export interface AnalyticsDashboard {
+  range: { from: string; to: string; days: number; prev_from: string; prev_to: string };
+  current: AnalyticsTotals;
+  previous: AnalyticsTotals;
+  new_by_plan: AnalyticsPlanCount[];
+  renewals_by_plan: Array<AnalyticsPlanCount & { amount: number }>;
+  now: {
+    active_members: number;
+    frozen_members: number;
+    pending_members: number;
+    expiring_7d: number;
+    active_addons: number;
+  };
+  revenue_by_day: AnalyticsPoint[];
+  checkins_by_day: AnalyticsPoint[];
+  new_members_by_day: AnalyticsPoint[];
+  revenue_by_source: AnalyticsSlice[];
+  revenue_by_method: AnalyticsSlice[];
+  /** weekday 0 = Sunday, hour 0-23, gym time. */
+  heatmap: Array<{ weekday: number; hour: number; count: number }>;
+  plans: Array<{ label: string; active: number; total: number }>;
+  addons: Array<{ label: string; active: number; expired: number }>;
+  expiring: AnalyticsPerson[];
+  lapsed: AnalyticsPerson[];
+  top_attendees: Array<{ id: number; full_name: string; count: number }>;
+}
+
+export interface AnalyticsPeoplePage {
+  total: number;
+  /** Renewal payments behind the list ("renewed"); equals total for "new". */
+  events: number;
+  page: number;
+  page_size: number;
+  items: Array<{
+    id: number;
+    full_name: string;
+    phone_number: string | null;
+    plan: string | null;
+    date: string;
+    status: string;
+    count: number;
+    amount: number | null;
+  }>;
+}
+
 export const dashboardApi = {
+  analytics: (from: string, to: string) =>
+    apiFetch<AnalyticsDashboard>(`/api/dashboard/analytics${buildQueryString({ from, to })}`),
+  analyticsPeople: (q: {
+    kind: 'new' | 'renewed';
+    from: string;
+    to: string;
+    q?: string;
+    plan?: number | null;
+    page?: number;
+    pageSize?: number;
+  }) => apiFetch<AnalyticsPeoplePage>(`/api/dashboard/analytics/people${buildQueryString(q as Record<string, unknown>)}`),
   getOverview: () => apiFetch<DashboardOverview>('/api/dashboard/stats'),
   getRevenue: () => apiFetch<RevenueBreakdown>('/api/dashboard/revenue'),
   getAttendanceTrends: () => apiFetch<AttendanceTrends>('/api/dashboard/attendance-trends'),
@@ -649,10 +746,11 @@ export const potentialCustomersApi = {
   getPotentialCustomers: (
     status?: 'pending' | 'converted' | 'ignored',
     limit?: number,
-    offset?: number
+    offset?: number,
+    search?: string
   ) =>
     apiFetch<{ data: PotentialCustomer[]; total: number }>(
-      `/api/admin/potential-customers${buildQueryString({ status, limit, offset } as Record<string, unknown>)}`
+      `/api/admin/potential-customers${buildQueryString({ status, limit, offset, search } as Record<string, unknown>)}`
     ),
 };
 
@@ -858,9 +956,26 @@ export interface AuditQuery extends PaginationQuery {
   search?: string;
   entityType?: string;
   entityId?: number;
+  /** Gym days, YYYY-MM-DD, inclusive. */
+  from?: string;
+  to?: string;
+}
+
+/** Headline counts for the audit page's period. */
+export interface AuditSummary {
+  /** Doors opened from the app (remote unlocks that worked). */
+  doorOpens: number;
+  /** Start dates moved by hand, not by renewals, plan changes or freezes. */
+  startDateChanges: number;
+  /** Packages switched by hand, not through the upgrade/downgrade flow. */
+  packageChanges: number;
+  /** Different people with an entry in the app or on the website. */
+  activeAccounts: number;
 }
 
 export const auditLogApi = {
+  summary: (from?: string, to?: string) =>
+    apiFetch<AuditSummary>(`/api/audit-log/summary${buildQueryString({ from, to })}`),
   list: (query: AuditQuery = {}) =>
     apiFetch<{ data: AuditEntry[]; total: number; page: number; limit: number }>(`/api/audit-log${buildQueryString(query as Record<string, unknown>)}`),
 

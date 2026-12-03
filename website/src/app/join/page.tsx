@@ -7,9 +7,10 @@ import { PHONES } from "@/lib/contact";
 import { CATEGORIES } from "@/lib/offerings";
 
 export const metadata: Metadata = {
-  title: "Join — Elevate Gym",
+  title: "Join the Gym, Memberships in Ayat, Addis Ababa",
   description:
-    "Become a member of Elevate Gym, the biggest gym in Ethiopia & East Africa. Open 24/7 at Mount Moriah Mall, Ayat.",
+    "Become a member of Elevate Gym, the biggest gym in Ethiopia and East Africa. Open 24/7 at Mount Moriah Mall in Ayat, near Semit, CMC and Tafo.",
+  alternates: { canonical: "/join" },
 };
 
 // /join?interest=combat&offering=Muay%20Thai (from "Book now" on /offerings) shows that

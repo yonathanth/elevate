@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import JoinButton from "./JoinButton";
+import LogoMark from "./LogoMark";
 import { lockScroll } from "@/lib/scroll";
 import { NAV } from "@/lib/nav";
 
@@ -73,9 +74,11 @@ export default function Header() {
           <Link
             href="/"
             onClick={closeMenu}
-            className="relative z-50 text-xl font-semibold lowercase tracking-tight"
+            aria-label="Elevate Gym home"
+            className="relative z-50 flex items-center gap-2 text-xl font-semibold tracking-tight"
           >
-            elevate
+            <LogoMark className="h-[1.1em] w-auto shrink-0" />
+            Elevate
           </Link>
           <nav className="hidden gap-8 text-[15px] font-medium md:flex">
             {NAV.map((item) => {

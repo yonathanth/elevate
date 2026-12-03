@@ -1,7 +1,7 @@
 /**
  * The Elevate API, called from the server only (server actions and server components;
  * the browser never talks to it from the public site). Set ELEVATE_API_URL, e.g.
- * https://api.elevategym.com.
+ * https://api.elevateplc.com.
  */
 import { cacheLife } from "next/cache";
 import { SAMPLE_CLASSES, type GymClass } from "./schedule";

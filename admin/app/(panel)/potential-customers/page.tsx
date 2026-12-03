@@ -5,12 +5,57 @@ import { potentialCustomersApi, type PotentialCustomer } from '@/lib/api';
 import DataTable, { type Column } from '@/components/admin/DataTable';
 import Icon from '@/components/ui/Icon';
 import { GYM_TZ } from '@/lib/dates';
+import Modal, {
+  ActiveChip,
+  FilterFooter,
+  FiltersButton,
+  ResultCount,
+  SearchField,
+  SingleChoice,
+  useDebounced,
+  useLiveCount,
+} from '@/components/ui/Modal';
+
+type ProspectStatus = 'pending' | 'converted' | 'ignored';
+const PROSPECT_STATUSES: Array<{ value: ProspectStatus; label: string; dot: string }> = [
+  { value: 'pending', label: 'Pending', dot: 'bg-amber-400' },
+  { value: 'converted', label: 'Converted', dot: 'bg-emerald-400' },
+  { value: 'ignored', label: 'Ignored', dot: 'bg-white/40' },
+];
+
+function ProspectFilterModal({
+  initial,
+  search,
+  onApply,
+  onClose,
+}: {
+  initial: ProspectStatus | null;
+  search: string;
+  onApply: (s: ProspectStatus | null) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<ProspectStatus | null>(initial);
+  const count = useLiveCount(JSON.stringify([draft, search]), () =>
+    potentialCustomersApi.getPotentialCustomers(draft ?? undefined, 1, 0, search || undefined).then((r) => r.total),
+  );
+  return (
+    <Modal
+      title="Filter potential customers"
+      onClose={onClose}
+      footer={<FilterFooter count={count} noun={['customer', 'customers']} onCancel={onClose} onApply={() => onApply(draft)} />}
+    >
+      <SingleChoice title="Status" value={draft} onChange={setDraft} options={PROSPECT_STATUSES} />
+    </Modal>
+  );
+}
 
 export default function PotentialCustomersPage() {
   const [customers, setCustomers] = useState<PotentialCustomer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'pending' | 'converted' | 'ignored' | ''>('');
+  const query = useDebounced(search.trim());
+  const [statusFilter, setStatusFilter] = useState<ProspectStatus | ''>('');
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const limit = 10;
@@ -21,7 +66,8 @@ export default function PotentialCustomersPage() {
       const response = await potentialCustomersApi.getPotentialCustomers(
         statusFilter || undefined,
         limit,
-        (page - 1) * limit
+        (page - 1) * limit,
+        query || undefined
       );
       setCustomers(response.data);
       setTotal(response.total);
@@ -30,17 +76,11 @@ export default function PotentialCustomersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, statusFilter]);
+  }, [page, statusFilter, query]);
 
   useEffect(() => {
     fetchCustomers();
   }, [fetchCustomers]);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPage(1);
-    fetchCustomers();
-  };
 
   const getStatusBadge = (status: string) => {
     const styles = {
@@ -112,50 +152,49 @@ export default function PotentialCustomersPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background p-4 lg:p-8">
-      <div className="max-w-7xl mx-auto">
+    <div className="space-y-6">
+      <div className="space-y-6">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-white text-3xl font-bold mb-2">Potential Customers</h1>
-          <p className="text-white/60">View and manage potential customers who registered via the web app</p>
+        <div>
+          <h1 className="text-white text-2xl font-bold">Potential Customers</h1>
+          <p className="text-white/60 mt-1">Sign-ups from the website</p>
         </div>
 
-        {/* Filters */}
-        <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter p-4 mb-6">
-          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
-                <input
-                  type="text"
-                  placeholder="Search by name, phone, or email..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-lg bg-surface-dark-lighter border border-surface-dark-lighter text-white placeholder-white/40 focus:ring-2 focus:ring-primary focus:border-transparent"
-                />
-              </div>
-            </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as typeof statusFilter);
+        {/* Search, one Filters button, then what is applied */}
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchField
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+            placeholder="Search name, phone or email"
+          />
+          <FiltersButton count={statusFilter ? 1 : 0} onClick={() => setShowFilters(true)} />
+          {statusFilter && (
+            <ActiveChip
+              label={PROSPECT_STATUSES.find((s) => s.value === statusFilter)?.label ?? statusFilter}
+              onRemove={() => {
+                setStatusFilter('');
                 setPage(1);
               }}
-              className="px-4 py-2 rounded-lg bg-surface-dark-lighter border border-surface-dark-lighter text-white focus:ring-2 focus:ring-primary focus:border-transparent"
-            >
-              <option value="">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="converted">Converted</option>
-              <option value="ignored">Ignored</option>
-            </select>
-            <button
-              type="submit"
-              className="px-6 py-2 rounded-lg bg-primary text-black font-medium hover:bg-primary/90 transition-colors"
-            >
-              Search
-            </button>
-          </form>
+            />
+          )}
+          <ResultCount total={isLoading ? undefined : total} noun={['customer', 'customers']} />
         </div>
+
+        {showFilters && (
+          <ProspectFilterModal
+            initial={statusFilter || null}
+            search={query}
+            onClose={() => setShowFilters(false)}
+            onApply={(s) => {
+              setStatusFilter(s ?? '');
+              setPage(1);
+              setShowFilters(false);
+            }}
+          />
+        )}
 
         {/* Table */}
         <div className="bg-surface-dark rounded-xl border border-surface-dark-lighter overflow-hidden">

@@ -55,7 +55,7 @@ export default function SchedulePage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-white text-2xl font-bold">Schedule</h1>
-        <p className="text-white/60 mt-1">The weekly class timetable, as set up in the desktop app</p>
+        <p className="text-white/60 mt-1">Weekly class timetable</p>
       </div>
 
       {schedules.length > 1 && (

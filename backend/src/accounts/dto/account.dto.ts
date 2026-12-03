@@ -62,7 +62,7 @@ export class CreateAccountDto {
   @IsIn(ROLES)
   role: string;
 
-  @ApiPropertyOptional({ example: 'sara@elevategym.com', description: 'Sign-in email' })
+  @ApiPropertyOptional({ example: 'sara@elevateplc.com', description: 'Sign-in email' })
   @IsOptional()
   @IsEmail()
   @MaxLength(255)

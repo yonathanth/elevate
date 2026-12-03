@@ -8,6 +8,7 @@ import { accountsApi, Account, AccountInput, ApiError } from '@/lib/api';
 import { ROLE_LABELS, Role } from '@/lib/roles';
 import Icon from '@/components/ui/Icon';
 import { GYM_TZ } from '@/lib/dates';
+import FilterModal, { ActiveChip, FilterFooter, FiltersButton, SearchField, SingleChoice, useDebounced, useLiveCount } from '@/components/ui/Modal';
 
 const MIN_PASSWORD = 8;
 
@@ -46,8 +47,10 @@ export default function AccountsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [role, setRole] = useState<Role | ''>('');
   const [status, setStatus] = useState<'' | 'active' | 'inactive'>('');
-  const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
+  // Typing settles before it searches.
+  const search = useDebounced(searchInput.trim());
+  const [showFilters, setShowFilters] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -191,8 +194,8 @@ export default function AccountsPage() {
           <h1 className="text-white text-2xl font-bold">Accounts</h1>
           <p className="text-white/60 mt-1">
             {isAdmin
-              ? 'Everyone who can sign in to manage the gym. Admins have full control; supervisors see what their permissions allow.'
-              : 'Supervisor logins. Set a new temporary password when someone forgets theirs.'}
+              ? 'Admin and supervisor logins'
+              : 'Supervisor logins'}
           </p>
         </div>
         {isAdmin && (
@@ -220,52 +223,51 @@ export default function AccountsPage() {
         </div>
       )}
 
-      <div className="flex flex-col md:flex-row gap-3">
-        <form
-          className="flex-1 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
+      {/* Search, one Filters button, then what is applied */}
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField
+          value={searchInput}
+          onChange={(v) => {
+            setSearchInput(v);
             setPage(1);
-            setSearch(searchInput.trim());
           }}
-        >
-          <input
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search name, phone or email"
-            className={`${inputClass} flex-1`}
-          />
-          <button type="submit" className="h-10 px-4 bg-surface-dark-lighter text-white/80 rounded-lg hover:text-white">
-            Search
-          </button>
-        </form>
-        {isAdmin && (
-          <select
-            value={role}
-            onChange={(e) => {
+          placeholder="Search name, phone or email"
+        />
+        <FiltersButton count={(role ? 1 : 0) + (status ? 1 : 0)} onClick={() => setShowFilters(true)} />
+        {role && (
+          <ActiveChip
+            label={role === 'admin' ? 'Admins' : 'Supervisors'}
+            onRemove={() => {
+              setRole('');
               setPage(1);
-              setRole(e.target.value as Role | '');
             }}
-            className={inputClass}
-          >
-            <option value="">All roles</option>
-            <option value="admin">Admins</option>
-            <option value="supervisor">Supervisors</option>
-          </select>
+          />
         )}
-        <select
-          value={status}
-          onChange={(e) => {
-            setPage(1);
-            setStatus(e.target.value as '' | 'active' | 'inactive');
-          }}
-          className={inputClass}
-        >
-          <option value="">Any status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Deactivated</option>
-        </select>
+        {status && (
+          <ActiveChip
+            label={status === 'active' ? 'Active' : 'Deactivated'}
+            onRemove={() => {
+              setStatus('');
+              setPage(1);
+            }}
+          />
+        )}
       </div>
+
+      {showFilters && (
+        <AccountFilterModal
+          initial={{ role: role || null, status: status || null }}
+          showRole={isAdmin}
+          search={search}
+          onClose={() => setShowFilters(false)}
+          onApply={(f) => {
+            setRole(f.role ?? '');
+            setStatus(f.status ?? '');
+            setPage(1);
+            setShowFilters(false);
+          }}
+        />
+      )}
 
       <DataTable columns={columns} data={accounts} keyExtractor={(a) => a.id} isLoading={isLoading} emptyMessage="No accounts match" />
       <div className="flex items-center justify-between">
@@ -415,7 +417,7 @@ function AccountModal({
             <option value="admin">Admin: full control</option>
           </select>
         </label>
-        <Field label="Email" type="email" autoComplete="off" placeholder="name@elevategym.com" value={form.email} onChange={set('email')} />
+        <Field label="Email" type="email" autoComplete="off" placeholder="name@elevateplc.com" value={form.email} onChange={set('email')} />
         <Field
           label="Phone number"
           inputMode="tel"
@@ -511,5 +513,62 @@ function ResetPasswordModal({
         </div>
       </form>
     </Modal>
+  );
+}
+
+interface AccountFilter {
+  role: Role | null;
+  status: 'active' | 'inactive' | null;
+}
+
+/** Role (admins only) and status in one dialog; the footer counts the accounts first. */
+function AccountFilterModal({
+  initial,
+  showRole,
+  search,
+  onApply,
+  onClose,
+}: {
+  initial: AccountFilter;
+  showRole: boolean;
+  search: string;
+  onApply: (f: AccountFilter) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<AccountFilter>(initial);
+  const count = useLiveCount(JSON.stringify([draft, search]), () =>
+    accountsApi
+      .list({ page: 1, limit: 1, role: draft.role ?? undefined, status: draft.status ?? undefined, search: search || undefined })
+      .then((r) => r.total),
+  );
+  return (
+    <FilterModal
+      title="Filter accounts"
+      onClose={onClose}
+      footer={<FilterFooter count={count} noun={['account', 'accounts']} onCancel={onClose} onApply={() => onApply(draft)} />}
+    >
+      <div className="space-y-5">
+        {showRole && (
+          <SingleChoice
+            title="Role"
+            value={draft.role}
+            onChange={(role) => setDraft((d) => ({ ...d, role }))}
+            options={[
+              { value: 'admin' as Role, label: 'Admins' },
+              { value: 'supervisor' as Role, label: 'Supervisors' },
+            ]}
+          />
+        )}
+        <SingleChoice
+          title="Status"
+          value={draft.status}
+          onChange={(status) => setDraft((d) => ({ ...d, status }))}
+          options={[
+            { value: 'active' as const, label: 'Active', dot: 'bg-emerald-400' },
+            { value: 'inactive' as const, label: 'Deactivated', dot: 'bg-white/40' },
+          ]}
+        />
+      </div>
+    </FilterModal>
   );
 }

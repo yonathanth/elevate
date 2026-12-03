@@ -25,6 +25,24 @@ import {
   formatWhen,
 } from '@/lib/inventory';
 import Icon from '@/components/ui/Icon';
+import { isOpenPeriod, period, periodInvalid, periodLabel, type Period } from '@/lib/periods';
+import Modal, {
+  ActiveChip,
+  ClearAll,
+  FilterFooter,
+  FiltersButton,
+  PeriodPicker,
+  ResultCount,
+  SingleChoice,
+  useLiveCount,
+} from '@/components/ui/Modal';
+
+const HANDOVER_STATUSES: Array<{ value: AssignmentStatus; label: string; dot: string }> = [
+  { value: 'pending', label: 'Pending', dot: 'bg-amber-400' },
+  { value: 'accepted', label: 'Accepted', dot: 'bg-emerald-400' },
+  { value: 'rejected', label: 'Rejected', dot: 'bg-red-400' },
+  { value: 'cancelled', label: 'Cancelled', dot: 'bg-white/40' },
+];
 
 type Tab = 'stock' | 'holders' | 'handovers' | 'assets' | 'history';
 
@@ -37,9 +55,6 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 const PAGE_SIZE = 20;
-
-const selectClass =
-  'h-10 px-4 bg-surface-dark-lighter border border-surface-dark-lighter rounded-lg text-white focus:outline-none focus:border-primary/50 transition-colors';
 
 function errorText(err: unknown): string {
   if (err instanceof ApiError && err.status === 403) return 'You do not have access to this.';
@@ -127,7 +142,7 @@ export default function InventoryPage() {
         <div>
           <h1 className="text-white text-2xl font-bold">Inventory</h1>
           <p className="text-white/60 mt-1">
-            Stock, hand-overs and assets as last synced from the desktop app. Stock is managed there.
+            Synced from the desktop app
           </p>
         </div>
         {isAdmin && (
@@ -295,6 +310,7 @@ function HoldersTab() {
 
 function HandoversTab() {
   const [status, setStatus] = useState<'' | AssignmentStatus>('');
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<PaginatedResponse<InventoryAssignment> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -337,23 +353,30 @@ function HandoversTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-3">
-        <select
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as '' | AssignmentStatus);
-            setPage(1);
-          }}
-          className={selectClass}
-          aria-label="Status"
-        >
-          <option value="">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="accepted">Accepted</option>
-          <option value="rejected">Rejected</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
+      <div className="flex flex-wrap items-center gap-2">
+        <FiltersButton count={status ? 1 : 0} onClick={() => setShowFilters(true)} />
+        {status && (
+          <ActiveChip
+            label={HANDOVER_STATUSES.find((s) => s.value === status)?.label ?? status}
+            onRemove={() => {
+              setStatus('');
+              setPage(1);
+            }}
+          />
+        )}
+        <ResultCount total={data?.meta.total} noun={['hand-over', 'hand-overs']} />
       </div>
+      {showFilters && (
+        <HandoverFilterModal
+          initial={status || null}
+          onClose={() => setShowFilters(false)}
+          onApply={(s) => {
+            setStatus(s ?? '');
+            setPage(1);
+            setShowFilters(false);
+          }}
+        />
+      )}
       {error ? (
         <Notice text={`Could not load: ${error}`} />
       ) : (
@@ -407,10 +430,11 @@ function AssetsTab({ items, loading }: { items: InventoryItem[]; loading: boolea
 }
 
 function HistoryTab({ items, showMoney }: { items: InventoryItem[]; showMoney: boolean }) {
-  const [itemId, setItemId] = useState('');
-  const [type, setType] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [filter, setFilter] = useState<MovementFilter>(() => ({ itemId: null, type: null, range: period('all') }));
+  const [showFilters, setShowFilters] = useState(false);
+  const { itemId, type } = filter;
+  const startDate = filter.range.from;
+  const endDate = filter.range.to;
   const [page, setPage] = useState(1);
   const [data, setData] = useState<PaginatedResponse<InventoryMovement> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -424,7 +448,7 @@ function HistoryTab({ items, showMoney }: { items: InventoryItem[]; showMoney: b
         await inventoryApi.movements({
           page,
           limit: PAGE_SIZE,
-          itemId: itemId ? Number(itemId) : undefined,
+          itemId: itemId ?? undefined,
           type: type || undefined,
           startDate: startDate || undefined,
           endDate: endDate || undefined,
@@ -473,26 +497,52 @@ function HistoryTab({ items, showMoney }: { items: InventoryItem[]; showMoney: b
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col lg:flex-row gap-3">
-        <select value={itemId} onChange={(e) => { setItemId(e.target.value); setPage(1); }} className={selectClass} aria-label="Item">
-          <option value="">All items</option>
-          {items.map((i) => (
-            <option key={i.localId} value={i.localId}>
-              {i.name}
-            </option>
-          ))}
-        </select>
-        <select value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className={selectClass} aria-label="Movement">
-          <option value="">All movements</option>
-          {Object.entries(MOVEMENT_LABELS).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className={selectClass} aria-label="From" />
-        <input type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className={selectClass} aria-label="To" />
+      <div className="flex flex-wrap items-center gap-2">
+        <FiltersButton
+          count={(itemId != null ? 1 : 0) + (type ? 1 : 0) + (isOpenPeriod(filter.range) ? 0 : 1)}
+          onClick={() => setShowFilters(true)}
+        />
+        {itemId != null && (
+          <ActiveChip
+            label={items.find((i) => i.localId === itemId)?.name ?? 'Item'}
+            onRemove={() => {
+              setFilter((f) => ({ ...f, itemId: null }));
+              setPage(1);
+            }}
+          />
+        )}
+        {type && (
+          <ActiveChip
+            label={MOVEMENT_LABELS[type] ?? type}
+            onRemove={() => {
+              setFilter((f) => ({ ...f, type: null }));
+              setPage(1);
+            }}
+          />
+        )}
+        {!isOpenPeriod(filter.range) && (
+          <ActiveChip
+            label={periodLabel(filter.range)}
+            onRemove={() => {
+              setFilter((f) => ({ ...f, range: period('all') }));
+              setPage(1);
+            }}
+          />
+        )}
+        <ResultCount total={data?.meta.total} noun={['movement', 'movements']} />
       </div>
+      {showFilters && (
+        <MovementFilterModal
+          initial={filter}
+          items={items}
+          onClose={() => setShowFilters(false)}
+          onApply={(f) => {
+            setFilter(f);
+            setPage(1);
+            setShowFilters(false);
+          }}
+        />
+      )}
       {error ? (
         <Notice text={`Could not load: ${error}`} />
       ) : (
@@ -508,5 +558,101 @@ function HistoryTab({ items, showMoney }: { items: InventoryItem[]; showMoney: b
         </>
       )}
     </div>
+  );
+}
+
+/** Hand-over status in a dialog; the footer counts them first. */
+function HandoverFilterModal({
+  initial,
+  onApply,
+  onClose,
+}: {
+  initial: AssignmentStatus | null;
+  onApply: (s: AssignmentStatus | null) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<AssignmentStatus | null>(initial);
+  const count = useLiveCount(String(draft), () =>
+    inventoryApi.assignments({ page: 1, limit: 1, status: draft ?? undefined }).then((r) => r.meta.total),
+  );
+  return (
+    <Modal
+      title="Filter hand-overs"
+      onClose={onClose}
+      footer={<FilterFooter count={count} noun={['hand-over', 'hand-overs']} onCancel={onClose} onApply={() => onApply(draft)} />}
+    >
+      <SingleChoice title="Status" value={draft} onChange={setDraft} options={HANDOVER_STATUSES} />
+    </Modal>
+  );
+}
+
+interface MovementFilter {
+  itemId: number | null;
+  type: string | null;
+  range: Period;
+}
+
+/** Item, kind of movement and period in one dialog; the footer counts them first. */
+function MovementFilterModal({
+  initial,
+  items,
+  onApply,
+  onClose,
+}: {
+  initial: MovementFilter;
+  items: InventoryItem[];
+  onApply: (f: MovementFilter) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<MovementFilter>(initial);
+  const invalid = periodInvalid(draft.range);
+  const count = useLiveCount(
+    JSON.stringify([draft.itemId, draft.type, draft.range.from, draft.range.to]),
+    () =>
+      inventoryApi
+        .movements({
+          page: 1,
+          limit: 1,
+          itemId: draft.itemId ?? undefined,
+          type: draft.type ?? undefined,
+          startDate: draft.range.from || undefined,
+          endDate: draft.range.to || undefined,
+        })
+        .then((r) => r.meta.total),
+    !invalid,
+  );
+  const any = draft.itemId != null || draft.type || !isOpenPeriod(draft.range);
+  return (
+    <Modal
+      title="Filter stock history"
+      size="lg"
+      onClose={onClose}
+      headerAction={any && <ClearAll onClick={() => setDraft({ itemId: null, type: null, range: period('all') })} />}
+      footer={
+        <FilterFooter count={count} noun={['movement', 'movements']} onCancel={onClose} onApply={() => onApply(draft)} disabled={invalid} />
+      }
+    >
+      <div className="space-y-5">
+        <PeriodPicker
+          value={draft.range}
+          onChange={(range) => setDraft((d) => ({ ...d, range }))}
+          presets={['today', 'week', 'month', '30d', 'all']}
+        />
+        <SingleChoice
+          title="Movement"
+          value={draft.type}
+          onChange={(type) => setDraft((d) => ({ ...d, type }))}
+          options={Object.entries(MOVEMENT_LABELS).map(([value, label]) => ({ value, label }))}
+        />
+        {items.length > 0 && (
+          <SingleChoice
+            title="Item"
+            value={draft.itemId}
+            onChange={(itemId) => setDraft((d) => ({ ...d, itemId }))}
+            options={items.map((i) => ({ value: i.localId, label: i.name }))}
+          />
+        )}
+      </div>
+    </Modal>
   );
 }

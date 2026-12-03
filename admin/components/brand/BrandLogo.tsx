@@ -1,6 +1,8 @@
+import LogoMark from './LogoMark';
+
 /**
- * The Elevate wordmark, as on the public website: lowercase "elevate" in Urbanist,
- * with the brand-green dot. `tag` adds a small label (e.g. "Management").
+ * The Elevate logo, as on the public website: the green mark beside "Elevate" in
+ * Urbanist. `tag` adds a small label (e.g. "Management").
  */
 export default function BrandLogo({
   className = '',
@@ -16,8 +18,9 @@ export default function BrandLogo({
       className={`elevate-logo inline-flex items-baseline gap-2 ${className}`}
       aria-hidden={decorative || undefined}
     >
-      <span className="text-2xl font-semibold lowercase tracking-tight text-white">
-        elevate<span className="text-brand">.</span>
+      <span className="inline-flex items-center gap-2 text-2xl font-semibold tracking-tight text-white">
+        <LogoMark className="h-[1.05em] w-auto shrink-0" />
+        Elevate
       </span>
       {tag && (
         <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">{tag}</span>

@@ -8,9 +8,10 @@ import { ADDRESS, MAPS_URL } from "@/lib/contact";
 import { OFFERING_COUNT } from "@/lib/offerings";
 
 export const metadata: Metadata = {
-  title: "About — Elevate Gym",
+  title: "About Us, the Biggest Gym in Ethiopia",
   description:
-    "Elevate is the biggest gym in Ethiopia and East Africa: 3,612 m² of training floor at Mount Moriah Mall in Ayat, open 24/7.",
+    "Elevate is the biggest gym in Ethiopia and East Africa: 3,612 m² of training floor at Mount Moriah Mall in Ayat, Addis Ababa, open 24/7 and minutes from Semit, CMC and Tafo.",
+  alternates: { canonical: "/about" },
 };
 
 const PILLARS = [

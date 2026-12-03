@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   // A staff tool: never indexed.
   robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",
-  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }] },
+  // Tab and home-screen icons come from app/icon.svg, favicon.ico and apple-icon.png.
 };
 
 export const viewport: Viewport = {

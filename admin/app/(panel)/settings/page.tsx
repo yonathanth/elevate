@@ -13,7 +13,7 @@ export default function SettingsPage() {
       <div className="space-y-8">
         <div>
           <h1 className="text-white text-2xl font-bold">Settings</h1>
-          <p className="text-white/60 mt-1">Website settings. The gym app has its own, set in the app.</p>
+          <p className="text-white/60 mt-1">Website settings</p>
         </div>
         <FinanceStartCard />
       </div>
@@ -63,9 +63,7 @@ function FinanceStartCard() {
         <div className="flex-1">
           <h2 className="text-white font-semibold">Count finances from</h2>
           <p className="text-white/60 text-sm mt-1 max-w-2xl">
-            For example the day the gym app really started being used. Payments and expenses before this date are left
-            out of the dashboard, transactions, inventory sales and payment histories on this website. Nothing is deleted:
-            clear the date to see everything again. The gym app has its own setting.
+            Earlier records are hidden from the website&apos;s figures, not deleted. Clear to show all.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <label htmlFor="finance-start" className="sr-only">

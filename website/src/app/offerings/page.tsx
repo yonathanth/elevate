@@ -6,9 +6,10 @@ import OfferingsBrowser from "@/components/OfferingsBrowser";
 import { CATEGORIES, OFFERING_COUNT } from "@/lib/offerings";
 
 export const metadata: Metadata = {
-  title: "Offerings — Elevate Gym",
+  title: "Training, Classes, Spa & More",
   description:
-    "Training, studio classes, combat sports, spa and recovery, a fitness bar, nutrition and beauty, all under one roof at Elevate Gym.",
+    "Personal training, studio classes, combat sports, spa and recovery, a fitness bar, nutrition and beauty, all under one roof at Elevate Gym in Ayat, Addis Ababa.",
+  alternates: { canonical: "/offerings" },
 };
 
 export default function OfferingsPage() {

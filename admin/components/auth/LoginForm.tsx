@@ -36,7 +36,7 @@ export default function LoginForm() {
         {error && <div id="login-error" className="ta-alert" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>{error}</span></div>}
         <div className="ta-field">
           <label htmlFor="identifier">Email or phone number</label>
-          <input id="identifier" name="identifier" type="text" value={identifier} onChange={(event) => setIdentifier(event.target.value)} required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="you@elevategym.com or 09…" aria-describedby={error ? 'login-error' : undefined} />
+          <input id="identifier" name="identifier" type="text" value={identifier} onChange={(event) => setIdentifier(event.target.value)} required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="you@elevateplc.com or 09…" aria-describedby={error ? 'login-error' : undefined} />
         </div>
         <PasswordField id="password" name="password" label="Password" value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" placeholder="Enter your password" aria-describedby={error ? 'login-error' : undefined} />
         <button type="submit" disabled={isSubmitting} className="ta-primary">

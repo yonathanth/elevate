@@ -5,6 +5,7 @@ import { SyncRecord } from '../entities/sync-record.entity';
 import { Member } from '../entities/member.entity';
 import { Transaction } from '../entities/transaction.entity';
 import { WebAudit } from '../entities/web-audit.entity';
+import { gymDayRange } from '../common/gym-time';
 
 /** One audit entry, from the desktop app or the website: who did what, and when. */
 export interface AuditEntry {
@@ -40,9 +41,24 @@ export interface AuditQuery {
   search?: string;
   entityType?: string;
   entityId?: number;
+  /** Gym days, YYYY-MM-DD, inclusive; either may be open. */
+  from?: string;
+  to?: string;
 }
 
-const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+/** The audit page's headline counts for a period. */
+export interface AuditSummary {
+  /** Doors opened from the app (remote unlocks that worked). */
+  doorOpens: number;
+  /** Start dates moved by hand: corrections, not renewals, plan changes or freezes. */
+  startDateChanges: number;
+  /** Packages switched by hand: corrections, not the upgrade/downgrade flow. */
+  packageChanges: number;
+  /** Different people who did anything in the app or on the website. */
+  activeAccounts: number;
+}
+
+const str =(v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 const int = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) ? v : null);
 
 /** SQLite's "2026-10-01 09:00:00" is UTC. */
@@ -68,6 +84,18 @@ const APP_AT = `(CASE
   WHEN r.data->>'created_at' ~ '(Z|[+-][0-9]{2}:?[0-9]{2})$' THEN (r.data->>'created_at')::timestamptz
   WHEN r.data->>'created_at' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (r.data->>'created_at')::timestamp AT TIME ZONE 'UTC'
 END)`;
+
+/**
+ * The same for any synced row's created_at, written with CAST rather than "::" so it can
+ * also go into a query builder, which would read ":timestamptz" as a parameter.
+ */
+function recordAt(alias: string): string {
+  const v = `${alias}.data->>'created_at'`;
+  return `(CASE
+  WHEN ${v} ~ '(Z|[+-][0-9]{2}[0-9]{2}|[+-][0-9]{2}.[0-9]{2})$' THEN CAST(${v} AS timestamptz)
+  WHEN ${v} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN CAST(${v} AS timestamp) AT TIME ZONE 'UTC'
+END)`;
+}
 
 /** Escapes LIKE wildcards in what someone typed. */
 function likePattern(text: string): string {
@@ -120,6 +148,9 @@ export class AuditLogService {
         `(w.summary ILIKE ? OR w."actorName" ILIKE ?)`,
       );
     }
+    const { start, end } = gymDayRange(q.from, q.to);
+    if (start) add(start, `${APP_AT} >= ?`, 'w."createdAt" >= ?');
+    if (end) add(end, `${APP_AT} < ?`, 'w."createdAt" < ?');
     return { app: app.join(' AND '), web: web.join(' AND '), params };
   }
 
@@ -165,6 +196,9 @@ export class AuditLogService {
     if (q.search) {
       qb.andWhere('(w.summary ILIKE :search OR w.actorName ILIKE :search)', { search: likePattern(q.search) });
     }
+    const { start, end } = gymDayRange(q.from, q.to);
+    if (start) qb.andWhere('w.createdAt >= :rangeStart', { rangeStart: start });
+    if (end) qb.andWhere('w.createdAt < :rangeEnd', { rangeEnd: end });
     const [rows, total] = await qb.skip((page - 1) * limit).take(limit).getManyAndCount();
     return { data: rows.map((w) => this.webEntry(w)), total, page, limit };
   }
@@ -203,8 +237,62 @@ export class AuditLogService {
         search: likePattern(q.search),
       });
     }
+    const { start, end } = gymDayRange(q.from, q.to);
+    if (start) qb.andWhere(`${recordAt('r')} >= :rangeStart`, { rangeStart: start });
+    if (end) qb.andWhere(`${recordAt('r')} < :rangeEnd`, { rangeEnd: end });
     const [rows, total] = await qb.skip((page - 1) * limit).take(limit).getManyAndCount();
     return { data: await this.toEntries(rows), total, page, limit };
+  }
+
+  /**
+   * Headline counts for gym days from..to, all from records the desktop already syncs:
+   * - door openings: door_event_log remote unlocks that worked (routine "granted" scans
+   *   are not synced, and are the door deciding by itself anyway);
+   * - start-date and package changes: subscription_correction, the desktop's permanent
+   *   record of hand edits to a membership period that no payment explains. Renewals,
+   *   the upgrade/downgrade flow (member_plan_change) and freezes are not corrections,
+   *   and a cancelled paid-ahead renewal is one but records no before/after, so none
+   *   of them count. One edit can move both, and then counts in both;
+   * - active accounts: different people with an audit entry in the app or on the website.
+   */
+  async summary(from?: string, to?: string): Promise<AuditSummary> {
+    const { start, end } = gymDayRange(from, to);
+    const params = [start ?? null, end ?? null];
+    const inRange = (at: string) => `($1::timestamptz IS NULL OR ${at} >= $1) AND ($2::timestamptz IS NULL OR ${at} < $2)`;
+    const live = (alias: string, entity: string) => `${alias}.entity = '${entity}' AND ${alias}."deletedAt" IS NULL`;
+    // A correction's before/after, when it has one (its detail is JSON text in the row).
+    const side = (which: 'before' | 'after', key: string) =>
+      `(CASE WHEN c.data->>'detail' LIKE '{%' THEN (c.data->>'detail')::jsonb -> '${which}' ->> '${key}' END)`;
+    // The desktop names a start move when the UTC calendar day differs; count the same.
+    const startDay = (which: 'before' | 'after') => `(${side(which, 'subscription_start_date')})::timestamptz AT TIME ZONE 'UTC'`;
+
+    const [row]: Record<string, string>[] = await this.records.query(
+      `SELECT
+        (SELECT COUNT(*) FROM sync_record d
+          WHERE ${live('d', 'door_event_log')} AND d.data->>'action' = 'remote_unlock'
+            AND COALESCE(d.data->>'result', 'ok') = 'ok' AND ${inRange(recordAt('d'))}) AS door_opens,
+        (SELECT COUNT(*) FROM sync_record c
+          WHERE ${live('c', 'subscription_correction')} AND c.data->>'kind' = 'plan' AND ${inRange(recordAt('c'))}
+            AND ${side('before', 'subscription_start_date')} IS NOT NULL
+            AND (${startDay('before')})::date IS DISTINCT FROM (${startDay('after')})::date) AS start_changes,
+        (SELECT COUNT(*) FROM sync_record c
+          WHERE ${live('c', 'subscription_correction')} AND c.data->>'kind' = 'plan' AND ${inRange(recordAt('c'))}
+            AND c.data->>'detail' LIKE '{%'
+            AND ${side('before', 'service_id')} IS DISTINCT FROM ${side('after', 'service_id')}) AS package_changes,
+        (SELECT COUNT(DISTINCT lower(who)) FROM (
+            SELECT r.data->>'actor_username' AS who FROM sync_record r
+             WHERE ${live('r', 'audit_log')} AND ${inRange(recordAt('r'))}
+            UNION ALL
+            SELECT w."actorName" FROM web_audit w WHERE ${inRange('w."createdAt"')}
+          ) people WHERE who IS NOT NULL AND who <> '') AS active_accounts`,
+      params,
+    );
+    return {
+      doorOpens: Number(row?.door_opens ?? 0),
+      startDateChanges: Number(row?.start_changes ?? 0),
+      packageChanges: Number(row?.package_changes ?? 0),
+      activeAccounts: Number(row?.active_accounts ?? 0),
+    };
   }
 
   async get(localId: number, source: AuditSource = 'app'): Promise<AuditEntry> {

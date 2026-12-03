@@ -23,8 +23,10 @@ self.addEventListener('push', (event) => {
     body: message.body || '',
     tag: message.tag || undefined,
     timestamp: message.timestamp || Date.now(),
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    // PNGs: not every platform draws an SVG in a notification. Android shows the badge
+    // in the status bar as a silhouette, so it is the mark alone, white on transparent.
+    icon: '/icon-192.png',
+    badge: '/badge-96.png',
     data: { url, notificationId: message.notificationId || null },
   };
 

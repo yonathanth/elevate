@@ -121,8 +121,7 @@ export default function AccountPermissionsPage() {
           </h1>
           <p className="text-white/60 mt-1">
             {data ? `${ROLE_LABELS[data.account.role]} account. ` : ''}
-            Each permission follows the role default unless you allow or deny it for this person. Changes apply on
-            their next action; nobody is signed out.
+            Overrides apply on their next action.
           </p>
         </div>
         <div className="flex gap-3">
