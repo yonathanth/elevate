@@ -3,10 +3,9 @@ export const ADDRESS = {
   query: "Mount Moriah Mall, Ayat, Addis Ababa",
 };
 
-// Placeholder numbers — replace with the gym's real lines.
 export const PHONES = [
-  { network: "Ethio telecom", display: "+251 911 234 567", tel: "+251911234567" },
-  { network: "Safaricom", display: "+251 711 234 567", tel: "+251711234567" },
+  { network: "Ethio telecom", display: "+251 961 112 200", tel: "+251961112200" },
+  { network: "Ethio telecom", display: "+251 969 657 777", tel: "+251969657777" },
 ];
 
 export const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS.query)}`;
