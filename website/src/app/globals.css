@@ -145,9 +145,82 @@ body {
   animation: snow-fall 8s linear infinite;
 }
 
+/* Christmas red over the shared texture, for the offer bar */
+.texture-green.offer-red {
+  background: linear-gradient(140deg, #d4152d 0%, #b90f25 45%, #8f0a1b 100%);
+}
+
+/* The offer bar's call to click: every 5 seconds a shine crosses the bar, then the discount
+   swells and the button sends out a ring. */
+@keyframes offer-shine {
+  0% {
+    transform: translateX(-100%) skewX(-20deg);
+  }
+  30%,
+  100% {
+    transform: translateX(500%) skewX(-20deg);
+  }
+}
+
+.offer-shine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 25%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: offer-shine 5s ease-in-out infinite;
+}
+
+@keyframes offer-pop {
+  0%,
+  12%,
+  32%,
+  100% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.09);
+  }
+}
+
+.offer-pop {
+  animation: offer-pop 5s ease-in-out infinite;
+}
+
+@keyframes offer-ring {
+  0%,
+  24% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.6);
+  }
+  50%,
+  100% {
+    box-shadow: 0 0 0 10px rgba(255, 255, 255, 0);
+  }
+}
+
+.offer-cta {
+  animation: offer-ring 5s ease-out infinite;
+}
+
+@keyframes offer-arrow {
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+.offer-arrow {
+  animation: offer-arrow 1.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .snowflake {
+  .snowflake,
+  .offer-shine {
     display: none;
+  }
+
+  .offer-pop,
+  .offer-cta,
+  .offer-arrow {
+    animation: none;
   }
 }
 

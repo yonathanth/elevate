@@ -14,7 +14,7 @@ export default function OfferBar() {
     <OfferGate>
       <Link
         href="/offers"
-        className="texture-green group flex w-full items-center justify-center gap-3 px-4 py-2.5 text-center text-[13px] font-semibold leading-tight text-black sm:text-sm"
+        className="texture-green offer-red group flex w-full items-center justify-center gap-[2.5vw] whitespace-nowrap px-2 py-2 text-[clamp(10px,3.4vw,14px)] font-semibold leading-tight text-white sm:gap-5 sm:text-base"
       >
         <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           {FLAKES.map(([left, size, fall, delay]) => (
@@ -27,14 +27,21 @@ export default function OfferBar() {
               <path d="M6 .5v11M1.2 3.2l9.6 5.6M10.8 3.2 1.2 8.8" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
             </svg>
           ))}
+          <span className="offer-shine" />
         </span>
         <span>
-          <span className="hidden sm:inline">{OFFER.name}: </span>
-          <span className="sm:hidden">Christmas offer: </span>
-          up to {MAX_DISCOUNT}% off<span className="hidden sm:inline"> memberships</span>
+          <span className="hidden sm:inline">{OFFER.name}</span>
+          <span className="sm:hidden">Christmas</span>
         </span>
-        <span className="shrink-0 rounded-full bg-black px-3 py-1 text-xs text-white transition-transform group-hover:scale-105">
+        <span className="offer-pop shrink-0 font-display text-[clamp(15px,5.6vw,24px)] font-normal uppercase leading-none tracking-wide sm:text-[28px]">
+          Up to {MAX_DISCOUNT}% off
+        </span>
+        <span className="hidden md:inline">Ends {OFFER.lastDayLabel}</span>
+        <span className="offer-cta flex shrink-0 items-center gap-1.5 rounded-full bg-white px-[2.8vw] py-1.5 text-[clamp(10px,3.3vw,13px)] font-bold text-[#b30d22] transition-transform group-hover:scale-105 sm:px-4 sm:text-sm">
           See prices
+          <span aria-hidden className="offer-arrow">
+            →
+          </span>
         </span>
       </Link>
     </OfferGate>
