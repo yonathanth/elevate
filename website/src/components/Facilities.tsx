@@ -29,8 +29,15 @@ const COLUMNS: { width: string; tiles: Tile[] }[] = [
   },
 ];
 
-// Smaller screens show a trimmed set (drops the last two)
-const MOBILE_TILES = COLUMNS.flatMap((col) => col.tiles).slice(0, 5);
+// Smaller screens show a trimmed set. On phones it alternates under the full-width
+// feature image: two side by side, one full width, two side by side.
+const MOBILE_TILES: { src: string; label: string; wide?: boolean }[] = [
+  { src: "barbell-grip", label: "Barbells" },
+  { src: "dumbbells", label: "Dumbbells" },
+  { src: "cardio", label: "Cardio deck", wide: true },
+  { src: "squat-rack", label: "Squat racks" },
+  { src: "strength", label: "Strength zone" },
+];
 
 function Tile({
   src,
@@ -113,16 +120,16 @@ export default function Facilities() {
         </div>
 
         {/* Mobile & tablet: simple grid with labels always visible */}
-        <div className="-mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:hidden">
-          {MOBILE_TILES.map((t, i) => (
+        <div className="-mt-8 grid grid-cols-2 gap-2 sm:grid-flow-row-dense sm:grid-cols-3 lg:hidden">
+          {MOBILE_TILES.map((t) => (
             <Tile
               key={t.src}
               src={t.src}
               label={t.label}
               alwaysShowLabel
-              // Wide first tile so 5 tiles fill 2 or 3 columns evenly
-              className={i === 0 ? "col-span-2 aspect-[2/1]" : "aspect-square"}
-              sizes="(min-width: 640px) 33vw, 50vw"
+              // One wide tile, so 5 tiles fill 2 or 3 columns evenly
+              className={t.wide ? "col-span-2 aspect-[2/1]" : "aspect-square"}
+              sizes={t.wide ? "(min-width: 640px) 66vw, 100vw" : "(min-width: 640px) 33vw, 50vw"}
             />
           ))}
         </div>

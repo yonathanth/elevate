@@ -12,7 +12,7 @@ export type JoinSelection = {
   /** Submitted with the request, e.g. "Muay Thai (Combat sports)" */
   value: string;
   /** Pre-checked if the visitor switches back to the pills */
-  categoryTitle: string;
+  categoryTitle?: string;
 };
 
 function Form({

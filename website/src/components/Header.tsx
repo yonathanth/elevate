@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import JoinButton from "./JoinButton";
 import LogoMark from "./LogoMark";
+import OfferBar from "./OfferBar";
 import { lockScroll } from "@/lib/scroll";
 import { NAV } from "@/lib/nav";
 
@@ -53,11 +54,14 @@ export default function Header() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header
-      className={`page-width fixed inset-x-0 top-0 z-40 transition-[padding] duration-500 ${
-        scrolled ? "py-3" : "pb-3 pt-6 md:pt-8"
-      }`}
-    >
+    <header className="fixed inset-x-0 top-0 z-40">
+      {pathname === "/" && <OfferBar />}
+
+      <div
+        className={`page-width relative transition-[padding] duration-500 ${
+          scrolled ? "py-3" : "pb-3 pt-6 md:pt-8"
+        }`}
+      >
       {/* Glass bar that fades in once the page scrolls. Kept on its own layer:
           a backdrop-filter on <header> itself would trap the fixed mobile menu inside it. */}
       <div
@@ -129,6 +133,7 @@ export default function Header() {
             />
           </button>
         </div>
+      </div>
       </div>
 
       {/* Mobile full-screen menu */}

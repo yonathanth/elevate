@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import JoinForm from "@/components/JoinForm";
 import { PHONES } from "@/lib/contact";
 import { CATEGORIES } from "@/lib/offerings";
+import { OFFER, etb, findOffer, monthsLabel, offerRunning } from "@/lib/offer";
 
 export const metadata: Metadata = {
   title: "Join the Gym, Memberships in Ayat, Addis Ababa",
@@ -15,13 +17,32 @@ export const metadata: Metadata = {
 
 // /join?interest=combat&offering=Muay%20Thai (from "Book now" on /offerings) shows that
 // offering in place of the interest pills. Only names that exist in the category are
-// accepted. Reading searchParams is request-time data, so this streams in under <Suspense>.
+// accepted. /join?offer=gym-power&months=3 (from /offers) does the same for a package on
+// offer; its price goes along in the notes so reception honours what was shown.
+// Reading searchParams is request-time data, so this streams in under <Suspense>.
 async function PreselectedJoinForm({
   searchParams,
 }: {
   searchParams: PageProps<"/join">["searchParams"];
 }) {
-  const { interest, offering } = await searchParams;
+  const { interest, offering, offer, months } = await searchParams;
+  // The offer's last day is checked against the clock, so only once there is a request.
+  if (offer) await connection();
+  const chosen = offer && offerRunning() ? findOffer(offer, months) : null;
+  if (chosen) {
+    const { group, pkg, price } = chosen;
+    const discount = price.percent > 0 ? `, ${price.percent}% off ${etb(price.original)}` : "";
+    const each = pkg.perPerson ? " per person" : "";
+    return (
+      <JoinForm
+        selection={{
+          label: `${pkg.name}, ${monthsLabel(price.months)}: ${etb(price.final)} ETB${each}`,
+          value: `${OFFER.name}: ${pkg.name} (${group.title}), ${monthsLabel(price.months)}, ${etb(price.final)} ETB${each}${discount}`,
+        }}
+      />
+    );
+  }
+
   const category = CATEGORIES.find((c) => c.id === interest);
   if (!category) return <JoinForm />;
 

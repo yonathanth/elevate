@@ -96,7 +96,7 @@ export default function UpNext({ classes, rail = 4 }: { classes: GymClass[]; rai
       </article>
 
       {/* Coming up */}
-      <div className="flex flex-col gap-3 lg:col-span-5">
+      <div className="flex min-w-0 flex-col gap-3 lg:col-span-5">
         <p className="px-1 pt-2 text-xs font-semibold uppercase tracking-[0.3em] text-white/45 lg:pt-0">
           Coming up
         </p>
