@@ -5,7 +5,7 @@ type Props = {
   external?: boolean;
   children: React.ReactNode;
   size?: "sm" | "md" | "lg";
-  variant?: "solid" | "glass" | "dark";
+  variant?: "solid" | "glass" | "dark" | "sale";
   fullWidth?: boolean;
 };
 
@@ -23,6 +23,8 @@ const VARIANTS = {
   },
   // For use on the green textured surface
   dark: { link: "bg-black text-white", icon: "bg-gradient-brand text-black" },
+  // Red, for the Christmas offer only
+  sale: { link: "bg-[#c5122a] text-white shadow-[0_6px_28px_-6px_rgba(255,43,68,0.7)]", icon: "bg-white text-[#b30d22]" },
 };
 
 // Pill button with a round ↗ arrow badge on the right.

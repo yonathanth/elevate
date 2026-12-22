@@ -54,8 +54,9 @@ export default function Header() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
+    <>
     <header className="fixed inset-x-0 top-0 z-40">
-      {pathname === "/" && <OfferBar />}
+      <OfferBar href={pathname === "/offers" ? "#prices" : "/offers"} showDiscount={pathname !== "/"} />
 
       <div
         className={`page-width relative transition-[padding] duration-500 ${
@@ -188,5 +189,8 @@ export default function Header() {
         </div>
       </div>
     </header>
+    {/* Moves the page down by the offer bar's height; the homepage hero runs under it */}
+    {pathname !== "/" && <div aria-hidden className="h-[var(--offer-bar)]" />}
+    </>
   );
 }

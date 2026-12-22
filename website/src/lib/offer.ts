@@ -19,6 +19,9 @@ export function offerRunning(): boolean {
   return today <= OFFER.lastDay;
 }
 
+/** The moment the last day is over in Addis Ababa (UTC+3 all year). */
+export const offerEndsAt = () => Date.parse(`${OFFER.lastDay}T00:00:00+03:00`) + 86_400_000;
+
 /** Percent off, by length of membership in months. */
 export const DISCOUNTS: Record<number, number> = { 3: 10, 6: 15, 12: 20 };
 export const MAX_DISCOUNT = Math.max(...Object.values(DISCOUNTS));
@@ -113,6 +116,11 @@ export function offerPrices(pkg: OfferPackage): OfferPrice[] {
     })
     .sort((a, b) => a.months - b.months);
 }
+
+/** The largest amount any one package saves, in ETB. */
+export const MAX_SAVING = Math.max(
+  ...OFFER_GROUPS.flatMap((g) => g.packages.flatMap((p) => offerPrices(p).map((o) => o.saving))),
+);
 
 export const monthsLabel = (months: number) =>
   months === 12 ? "1 year" : `${months} ${months === 1 ? "month" : "months"}`;

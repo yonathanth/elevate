@@ -57,7 +57,7 @@ export default function OfferingsBrowser() {
   return (
     <div className="lg:grid lg:grid-cols-[220px_1fr] lg:gap-16">
       {/* Mobile: sticky category pills under the header */}
-      <div className="sticky top-16 z-30 -mx-6 border-b border-white/10 bg-background/80 backdrop-blur-xl lg:hidden">
+      <div className="sticky top-[calc(4rem+var(--offer-bar))] z-30 -mx-6 border-b border-white/10 bg-background/80 backdrop-blur-xl lg:hidden">
         <div
           ref={pillsRef}
           className="flex gap-2 overflow-x-auto px-6 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -81,7 +81,7 @@ export default function OfferingsBrowser() {
 
       {/* Desktop: sticky sidebar */}
       <aside className="hidden lg:block">
-        <nav className="sticky top-28" aria-label="Offering categories">
+        <nav className="sticky top-[calc(7rem+var(--offer-bar))]" aria-label="Offering categories">
           <ul className="space-y-1">
             {CATEGORIES.map((c) => {
               const isActive = active === c.id;
@@ -119,7 +119,7 @@ export default function OfferingsBrowser() {
           <section
             key={c.id}
             id={c.id}
-            className="scroll-mt-36 lg:scroll-mt-28"
+            className="scroll-mt-[calc(9rem+var(--offer-bar))] lg:scroll-mt-[calc(7rem+var(--offer-bar))]"
           >
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
               {c.title}

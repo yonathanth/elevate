@@ -9,6 +9,21 @@
   --tex-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02' numOctaves='3' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.8 -0.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
 }
 
+/* Height of the Christmas offer bar above the header; 0 once it is gone */
+:root {
+  --offer-bar: 0px;
+}
+
+:root:has(.offer-bar) {
+  --offer-bar: 2.75rem;
+}
+
+@media (min-width: 640px) {
+  :root:has(.offer-bar) {
+    --offer-bar: 3rem;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -56,6 +71,20 @@ body {
     var(--tex-mottle),
     linear-gradient(135deg, #e3ffe6 0%, #8dfa9a 30%, #2fe046 60%, #0ace26 80%, #07a51e 100%);
   background-size: 220px 220px, 500px 500px, 100% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Bright Christmas red with the BIGGEST texture. The grain is blended in, because laid
+   on top it turns the red to a dusty pink. */
+@utility sale-red-text {
+  background-image:
+    var(--tex-grain),
+    var(--tex-mottle),
+    linear-gradient(135deg, #ff6d7d 0%, #ff3049 40%, #fb1735 100%);
+  background-size: 220px 220px, 500px 500px, 100% 100%;
+  background-blend-mode: overlay, soft-light, normal;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -145,6 +174,23 @@ body {
   animation: snow-fall 8s linear infinite;
 }
 
+/* The same snow over the whole page, slower and fainter */
+@keyframes page-snow {
+  from {
+    transform: translate3d(0, -5vh, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(5vw, 105vh, 0) rotate(300deg);
+  }
+}
+
+.page-snowflake {
+  position: absolute;
+  top: 0;
+  opacity: 0.5;
+  animation: page-snow 16s linear infinite;
+}
+
 /* Christmas red over the shared texture, for the offer bar */
 .texture-green.offer-red {
   background: linear-gradient(140deg, #d4152d 0%, #b90f25 45%, #8f0a1b 100%);
@@ -213,6 +259,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .snowflake,
+  .page-snowflake,
   .offer-shine {
     display: none;
   }
