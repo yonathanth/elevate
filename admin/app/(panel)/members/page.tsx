@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { membersApi, servicesApi, Member, MemberStats, PaginatedResponse, Service } from '@/lib/api';
+import { membersApi, servicesApi, Member, MemberStats, PaginatedResponse, Service, StaffCount } from '@/lib/api';
 import DataTable, { Pagination, type Column } from '@/components/admin/DataTable';
 import StatsCard from '@/components/admin/StatsCard';
 import { useAuth } from '@/contexts/AuthContext';
@@ -32,7 +32,20 @@ const STATUS_OPTIONS: Array<{ value: MemberStatus; label: string; dot: string }>
 interface MemberFilter {
   status: MemberStatus | null;
   serviceId: number | null;
+  /** Desktop staff id */
+  broughtBy: number | null;
+  /** Let in by an add-on, without a running membership */
+  addonOnly: boolean;
 }
+const NO_FILTER: MemberFilter = { status: null, serviceId: null, broughtBy: null, addonOnly: false };
+
+const toQuery = (f: MemberFilter) => ({
+  status: f.status ?? undefined,
+  serviceId: f.serviceId ?? undefined,
+  broughtBy: f.broughtBy ?? undefined,
+  access: f.addonOnly ? ('addon' as const) : undefined,
+});
+const filterCount = (f: MemberFilter) => [f.status, f.serviceId, f.broughtBy, f.addonOnly].filter(Boolean).length;
 
 export default function MembersPage() {
   const router = useRouter();
@@ -46,9 +59,10 @@ export default function MembersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const query = useDebounced(search.trim());
-  const [filter, setFilter] = useState<MemberFilter>({ status: null, serviceId: null });
+  const [filter, setFilter] = useState<MemberFilter>(NO_FILTER);
   const [showFilters, setShowFilters] = useState(false);
   const [services, setServices] = useState<Service[]>([]);
+  const [staff, setStaff] = useState<StaffCount[]>([]);
   const [page, setPage] = useState(1);
   const limit = 10;
 
@@ -59,8 +73,7 @@ export default function MembersPage() {
         page,
         limit,
         search: query || undefined,
-        status: filter.status ?? undefined,
-        serviceId: filter.serviceId ?? undefined,
+        ...toQuery(filter),
       });
       setMembers(data);
     } catch (err) {
@@ -93,6 +106,10 @@ export default function MembersPage() {
       .getAll({ limit: 100 })
       .then((r) => setServices(r.data))
       .catch(() => {});
+    membersApi
+      .broughtBy()
+      .then(setStaff)
+      .catch(() => {});
   }, []);
 
   const applyFilter = (f: MemberFilter) => {
@@ -100,6 +117,7 @@ export default function MembersPage() {
     setPage(1);
   };
   const serviceName = (id: number) => services.find((s) => s.id === id)?.name ?? 'Package';
+  const staffName = (id: number) => staff.find((s) => s.localId === id)?.fullName ?? 'Staff';
 
   const getStatusBadge = (status: string) => {
     const styles: Record<string, string> = {
@@ -152,7 +170,16 @@ export default function MembersPage() {
     {
       key: 'status',
       header: 'Status',
-      render: (member: Member) => getStatusBadge(member.status),
+      render: (member: Member) => (
+        <div>
+          {getStatusBadge(member.status)}
+          {member.doorAddons?.map((a) => (
+            <p key={a.name + a.until} className="mt-1 whitespace-nowrap text-primary text-xs">
+              {a.name} until {new Date(a.until).toLocaleDateString('en-GB', { timeZone: GYM_TZ, day: 'numeric', month: 'short' })}
+            </p>
+          ))}
+        </div>
+      ),
     },
     {
       key: 'startDate',
@@ -195,14 +222,14 @@ export default function MembersPage() {
 
       {/* Stats Grid */}
       {showStats && (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <StatsCard
           title="Total Members"
           value={stats?.totalMembers || 0}
           icon="group"
           color="primary"
-          active={filter.status === null}
-          onClick={() => applyFilter({ ...filter, status: null })}
+          active={filter.status === null && !filter.addonOnly}
+          onClick={() => applyFilter({ ...filter, status: null, addonOnly: false })}
         />
         <StatsCard
           title="Active"
@@ -236,6 +263,15 @@ export default function MembersPage() {
           active={filter.status === 'pending'}
           onClick={() => applyFilter({ ...filter, status: 'pending' })}
         />
+        <StatsCard
+          title="In on an add-on"
+          value={stats?.addonOnlyMembers ?? 0}
+          subtitle="No running membership"
+          icon="add_circle"
+          color="green"
+          active={filter.addonOnly}
+          onClick={() => applyFilter({ ...filter, status: null, addonOnly: true })}
+        />
       </div>
       )}
 
@@ -249,7 +285,7 @@ export default function MembersPage() {
           }}
           placeholder="Search name, phone or email"
         />
-        <FiltersButton count={(filter.status ? 1 : 0) + (filter.serviceId ? 1 : 0)} onClick={() => setShowFilters(true)} />
+        <FiltersButton count={filterCount(filter)} onClick={() => setShowFilters(true)} />
         {filter.status && (
           <ActiveChip
             label={STATUS_OPTIONS.find((o) => o.value === filter.status)?.label ?? filter.status}
@@ -259,6 +295,15 @@ export default function MembersPage() {
         {filter.serviceId && (
           <ActiveChip label={serviceName(filter.serviceId)} onRemove={() => applyFilter({ ...filter, serviceId: null })} />
         )}
+        {filter.broughtBy != null && (
+          <ActiveChip
+            label={`Brought by ${staffName(filter.broughtBy)}`}
+            onRemove={() => applyFilter({ ...filter, broughtBy: null })}
+          />
+        )}
+        {filter.addonOnly && (
+          <ActiveChip label="In on an add-on" onRemove={() => applyFilter({ ...filter, addonOnly: false })} />
+        )}
         <ResultCount total={members?.meta.total} noun={['member', 'members']} />
       </div>
 
@@ -267,6 +312,7 @@ export default function MembersPage() {
           initial={filter}
           search={query}
           services={services}
+          staff={staff}
           onClose={() => setShowFilters(false)}
           onApply={(f) => {
             applyFilter(f);
@@ -308,6 +354,7 @@ function MemberFilterModal({
   initial,
   search,
   services,
+  staff,
   onApply,
   onClose,
 }: {
@@ -315,6 +362,7 @@ function MemberFilterModal({
   /** The page's search, so the count matches what applying shows. */
   search: string;
   services: Service[];
+  staff: StaffCount[];
   onApply: (f: MemberFilter) => void;
   onClose: () => void;
 }) {
@@ -325,8 +373,7 @@ function MemberFilterModal({
         page: 1,
         limit: 1,
         search: search || undefined,
-        status: draft.status ?? undefined,
-        serviceId: draft.serviceId ?? undefined,
+        ...toQuery(draft),
       })
       .then((r) => r.meta.total),
   );
@@ -334,7 +381,7 @@ function MemberFilterModal({
     <Modal
       title="Filter members"
       onClose={onClose}
-      headerAction={(draft.status || draft.serviceId) && <ClearAll onClick={() => setDraft({ status: null, serviceId: null })} />}
+      headerAction={filterCount(draft) > 0 && <ClearAll onClick={() => setDraft(NO_FILTER)} />}
       footer={<FilterFooter count={count} noun={['member', 'members']} onCancel={onClose} onApply={() => onApply(draft)} />}
     >
       <div className="space-y-5">
@@ -352,6 +399,20 @@ function MemberFilterModal({
             options={services.map((s) => ({ value: s.id, label: s.name }))}
           />
         )}
+        {staff.length > 0 && (
+          <SingleChoice
+            title="Brought by"
+            value={draft.broughtBy}
+            onChange={(broughtBy) => setDraft((d) => ({ ...d, broughtBy }))}
+            options={staff.map((s) => ({ value: s.localId, label: `${s.fullName} (${s.count})` }))}
+          />
+        )}
+        <SingleChoice
+          title="Access"
+          value={draft.addonOnly ? 'addon' : null}
+          onChange={(v) => setDraft((d) => ({ ...d, addonOnly: v === 'addon' }))}
+          options={[{ value: 'addon', label: 'In on an add-on, no running membership' }]}
+        />
       </div>
     </Modal>
   );

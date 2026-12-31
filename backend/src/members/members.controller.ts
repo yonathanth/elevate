@@ -74,6 +74,15 @@ export class MembersController {
     return this.membersService.getStats();
   }
 
+  @Get('brought-by')
+  @ApiOperation({
+    summary: 'Staff who brought members in',
+    description: 'Everyone who has brought a member in, with how many, most first',
+  })
+  async broughtBy(): Promise<{ localId: number; fullName: string; count: number }[]> {
+    return this.membersService.broughtByStaff();
+  }
+
   @Get('search')
   @ApiOperation({
     summary: 'Search members',

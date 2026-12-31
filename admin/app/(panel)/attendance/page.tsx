@@ -127,24 +127,14 @@ export default function AttendancePage() {
       ),
     },
     {
-      key: 'checkOut',
-      header: 'Check-out',
-      render: () => (
-        <span className="text-white/40">-</span>
-      ),
-    },
-    {
-      key: 'duration',
-      header: 'Duration',
-      render: () => <span className="text-emerald-400">In gym</span>,
-    },
-    {
-      key: 'actions',
-      header: '',
-      className: 'w-12 text-right',
-      render: () => (
-        <Icon name="chevron_right" className="text-white/40" />
-      ),
+      key: 'again',
+      header: 'Again that day',
+      render: (record: Attendance) =>
+        record.again?.length ? (
+          <span className="text-white/80">{record.again.map(formatTime).join(', ')}</span>
+        ) : (
+          <span className="text-white/40">-</span>
+        ),
     },
   ];
 

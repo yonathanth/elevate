@@ -7,7 +7,8 @@ import { MemberDetailsDto, MemberStatsDto, MemberWebDto } from './dto/member-res
 import { Staff } from '../entities/staff.entity';
 import { SyncRecord } from '../entities/sync-record.entity';
 import { RecordsService } from '../records/records.service';
-import { memberBroughtBySql } from '../common/brought-by';
+import { memberBroughtBySql, recordTimeSql } from '../common/brought-by';
+import { doorAddonSql, onAddonOnlySql } from '../common/door-addons';
 import { PaginatedResponseDto, createPaginatedResponse } from '../common/dto/pagination.dto';
 
 @Injectable()
@@ -98,6 +99,7 @@ export class MembersService {
     return {
       trainer: trainer ? { id: trainer.id, fullName: trainer.fullName } : null,
       broughtBy: by ?? null,
+      doorAddons: (await this.doorAddons([member])).get(member.id) ?? [],
       addons: addons
         .map(a => ({
           ...a,
@@ -160,7 +162,7 @@ export class MembersService {
   }
 
   async findAll(query: MemberQueryDto): Promise<PaginatedResponseDto<MemberWebDto>> {
-    const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'DESC', search, status, subscriptionStatus, serviceId } = query;
+    const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'DESC', search, status, subscriptionStatus, serviceId, broughtBy, access } = query;
 
     this.logger.log(`findAll called with query: ${JSON.stringify(query)}`);
 
@@ -192,6 +194,13 @@ export class MembersService {
       queryBuilder.andWhere('member.serviceId = :serviceId', { serviceId });
     }
 
+    if (broughtBy != null) {
+      queryBuilder.andWhere(`${memberBroughtBySql('member')} = :broughtBy`, { broughtBy });
+    }
+    if (access === 'addon') {
+      queryBuilder.andWhere(onAddonOnlySql('member'));
+    }
+
     // Sorting
     const validSortFields = ['createdAt', 'fullName', 'subscriptionEndDate', 'firstRegisteredAt'];
     const sortField = validSortFields.includes(sortBy) ? sortBy : 'createdAt';
@@ -209,9 +218,42 @@ export class MembersService {
     this.logger.log(`Found ${total} total members, returning ${members.length} on page ${page}`);
 
     // Transform members to web format
-    const transformedMembers = members.map(member => this.transformToWebFormat(member));
+    const doorAddons = await this.doorAddons(members);
+    const transformedMembers = members.map(member => ({
+      ...this.transformToWebFormat(member),
+      doorAddons: doorAddons.get(member.id) ?? [],
+    }));
 
     return createPaginatedResponse(transformedMembers, total, page, limit);
+  }
+
+  /** The running add-ons letting in those of these members who have no running membership. */
+  private async doorAddons(members: Member[]): Promise<Map<number, { name: string; until: Date }[]>> {
+    const ids = members.filter(m => m.status !== 'active').map(m => m.id);
+    const found = new Map<number, { name: string; until: Date }[]>();
+    if (ids.length === 0) return found;
+    const rows: { id: number; name: string | null; until: Date }[] = await this.memberRepository.query(
+      `SELECT m.id, s.data->>'name' AS name, ${recordTimeSql("a.data->>'end_date'")} AS until
+         FROM member m
+         JOIN sync_record a ON ${doorAddonSql('a', 'm')}
+         LEFT JOIN sync_record s ON s.entity = 'additional_service' AND s."localId" = (a.data->>'additional_service_id')::int
+        WHERE m.id = ANY($1) ORDER BY 3 DESC`,
+      [ids],
+    );
+    for (const { id, name, until } of rows) {
+      found.set(id, [...(found.get(id) ?? []), { name: name ?? 'Add-on', until }]);
+    }
+    return found;
+  }
+
+  /** Everyone who has brought members in, most first: the choices for that filter. */
+  async broughtByStaff(): Promise<{ localId: number; fullName: string; count: number }[]> {
+    return this.memberRepository.query(
+      `SELECT s."localId", s."fullName", COUNT(*)::int AS count
+         FROM (SELECT ${memberBroughtBySql('m')} AS staff FROM member m WHERE m."deletedAt" IS NULL) x
+         JOIN staff s ON s."localId" = x.staff
+        GROUP BY 1, 2 ORDER BY 3 DESC, 2`,
+    );
   }
 
   async findOne(id: number): Promise<Member | null> {
@@ -288,6 +330,11 @@ export class MembersService {
       },
     });
 
+    const addonOnlyMembers = await this.memberRepository
+      .createQueryBuilder('member')
+      .where(onAddonOnlySql('member'))
+      .getCount();
+
     return {
       totalMembers: total,
       activeMembers: active,
@@ -296,6 +343,7 @@ export class MembersService {
       newThisMonth,
       frozenMembers,
       pendingMembers,
+      addonOnlyMembers,
     };
   }
 }

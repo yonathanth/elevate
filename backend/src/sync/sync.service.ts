@@ -38,7 +38,8 @@ import {
  * Bumped when the payload gains something an older API would reject. The desktop
  * reads it from GET /api/sync/status and only sends what this version accepts.
  * 6: members carry broughtByStaffId, and every prospect row comes as a 'prospect'
- * record (not 'potential_customer', whose deletions name website leads).
+ * record (not 'potential_customer', whose deletions name website leads). Prospect groups and
+ * further check-ins on a day come as records too, which any version from 2 stores.
  */
 export const SYNC_PROTOCOL_VERSION = 6;
 

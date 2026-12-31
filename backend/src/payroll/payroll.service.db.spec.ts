@@ -23,6 +23,8 @@ import { AuditActor, WebAuditService } from '../web-audit/web-audit.service';
 
 const url = process.env.PAYROLL_TEST_DB;
 const maybe = url ? describe : describe.skip;
+// Rebuilds the schema before each test, which takes a while on a busy PC.
+jest.setTimeout(60000);
 
 const admin: AuditActor = { id: 1, name: 'Admin', role: 'admin' };
 const setup = (over: Record<string, unknown> = {}) => ({

@@ -117,4 +117,18 @@ export class PotentialCustomersController {
     if (can(req.user, 'members.view')) return page;
     return { ...page, data: page.data.map((p) => ({ ...p, member: null })) };
   }
+
+  @Get('admin/potential-customers/groups')
+  @Auth('admin', 'supervisor')
+  @RequirePermission('prospects.view')
+  @ApiOperation({
+    summary: 'Prospects asking to join together',
+    description: 'Groups noted in the gym app, with the people known so far and who joined',
+  })
+  @ApiBearerAuth()
+  async getProspectGroups(@Request() req: { user: AuthUser }) {
+    const groups = await this.potentialCustomersService.adminGroups();
+    if (can(req.user, 'members.view')) return groups;
+    return groups.map((g) => ({ ...g, people: g.people.map((p) => ({ ...p, member: null })) }));
+  }
 }

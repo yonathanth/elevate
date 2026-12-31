@@ -136,6 +136,12 @@ export class MemberWebDto {
   @ApiPropertyOptional({ example: 3, description: 'Desktop staff id of the assigned trainer' })
   trainerStaffId?: number | null;
 
+  @ApiPropertyOptional({
+    example: [{ name: 'Boxing', until: '2026-12-01T00:00:00.000Z' }],
+    description: 'Lists only: running add-ons that let them in while they have no running membership',
+  })
+  doorAddons?: { name: string; until: Date }[];
+
   @ApiProperty({ example: '2026-01-12T00:00:00.000Z' })
   createdAt: string;
 
@@ -152,6 +158,9 @@ export class MemberDetailsDto {
 
   @ApiPropertyOptional({ example: { id: 5, fullName: 'Sara' }, nullable: true, description: 'Staff who brought them in' })
   broughtBy: { id: number; fullName: string } | null;
+
+  @ApiProperty({ description: 'Running add-ons that let them in while they have no running membership' })
+  doorAddons: { name: string; until: Date }[];
 
   @ApiProperty({
     description: 'Add-on subscriptions, newest first, with addonName and variantName filled in',
@@ -202,6 +211,9 @@ export class MemberStatsDto {
 
   @ApiProperty({ example: 5, description: 'Number of pending members' })
   pendingMembers: number;
+
+  @ApiProperty({ example: 4, description: 'Without a running membership, let in by a running add-on' })
+  addonOnlyMembers: number;
 }
 
 

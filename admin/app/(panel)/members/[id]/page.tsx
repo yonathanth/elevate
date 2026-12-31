@@ -146,6 +146,8 @@ export default function MemberDetailPage({ params }: Props) {
     );
   }
 
+  const doorAddon = details?.doorAddons?.[0];
+
   return (
     <div className="space-y-6">
       {/* Back button */}
@@ -169,6 +171,12 @@ export default function MemberDetailPage({ params }: Props) {
               {getStatusBadge(member.status)}
             </div>
             <p className="text-white/40 mt-1">Member ID: {member.memberId}</p>
+            {doorAddon && (
+              <p className="mt-2 flex items-center gap-2 text-primary text-sm">
+                <Icon name="add_circle" className="text-base" />
+                No running membership. Can come in on {doorAddon.name} until {formatDate(doorAddon.until)}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -609,11 +617,11 @@ export default function MemberDetailPage({ params }: Props) {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
-                        {record.updatedAt &&
-                          ` • Check-out: ${new Date(record.updatedAt).toLocaleTimeString(
-                            'en-GB',
-                            { timeZone: GYM_TZ, hour: '2-digit', minute: '2-digit' }
-                          )}`}
+                        {record.again?.length
+                          ? ` • Again: ${record.again
+                              .map((at) => new Date(at).toLocaleTimeString('en-GB', { timeZone: GYM_TZ, hour: '2-digit', minute: '2-digit' }))
+                              .join(', ')}`
+                          : ''}
                       </p>
                     </div>
                   </div>

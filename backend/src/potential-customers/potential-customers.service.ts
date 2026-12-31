@@ -21,6 +21,20 @@ export interface AdminProspect {
   status: ProspectStatus;
   member: { id: number; fullName: string } | null;
   broughtBy: { localId: number; fullName: string } | null;
+  /** People asking to join together, noted at the gym */
+  group: { localId: number; name: string } | null;
+  notes: string | null;
+}
+
+export interface AdminProspectGroup {
+  localId: number;
+  name: string;
+  serviceName: string | null;
+  /** How many they said they are; null when it was not noted */
+  peopleCount: number | null;
+  notes: string | null;
+  createdAt: Date;
+  people: Pick<AdminProspect, 'key' | 'fullName' | 'phoneNumber' | 'status' | 'member' | 'broughtBy'>[];
 }
 
 export interface ProspectFilter {
@@ -33,33 +47,38 @@ export interface ProspectFilter {
 
 /**
  * Website sign-ups and the prospects reception added in the gym app, as one list. The
- * gym app's copy of a website sign-up (it has a cloud_id) only adds who brought them.
+ * gym app's copy of a website sign-up (it has a cloud_id) only adds who brought them,
+ * their group and reception's notes.
  */
 const PROSPECTS = `
   WITH gym AS (
     SELECT p."localId", p.data, (p.data->>'cloud_id')::int AS cloud_id,
-           (p.data->>'brought_by_staff_id')::int AS brought_by
+           (p.data->>'brought_by_staff_id')::int AS brought_by,
+           (p.data->>'prospect_group_id')::int AS group_id
       FROM sync_record p WHERE p.entity = 'prospect' AND p."deletedAt" IS NULL),
   people AS (
     SELECT 'web-' || pc.id AS key, 'website' AS source, pc."fullName", pc."phoneNumber", pc.email,
            s.name AS "serviceName", pc."registeredAt" AS web_at, NULL::timestamptz AS gym_at,
-           pc.status, pc."convertedToMemberId" AS member_id, g.brought_by
+           pc.status, pc."convertedToMemberId" AS member_id, g.brought_by, g.group_id,
+           COALESCE(g.data->>'notes', pc.notes) AS notes
       FROM potential_customer pc
       LEFT JOIN service s ON s.id = pc."serviceId"
       LEFT JOIN gym g ON g.cloud_id = pc.id
     UNION ALL
     SELECT 'gym-' || g."localId", 'gym', g.data->>'full_name', COALESCE(g.data->>'phone_number', ''), g.data->>'email',
            s.name, NULL, ${recordTimeSql("g.data->>'registered_at'")},
-           g.data->>'status', m.id, g.brought_by
+           g.data->>'status', m.id, g.brought_by, g.group_id, g.data->>'notes'
       FROM gym g
       LEFT JOIN service s ON s."localId" = (g.data->>'service_id')::int
       LEFT JOIN member m ON m."localId" = (g.data->>'converted_to_member_id')::int AND m."deletedAt" IS NULL
      WHERE g.cloud_id IS NULL OR NOT EXISTS (SELECT 1 FROM potential_customer pc WHERE pc.id = g.cloud_id)),
   list AS (
-    SELECT p.*, m."fullName" AS member_name, st."localId" AS staff_id, st."fullName" AS staff_name
+    SELECT p.*, m."fullName" AS member_name, st."localId" AS staff_id, st."fullName" AS staff_name,
+           pg.data->>'name' AS group_name
       FROM people p
       LEFT JOIN member m ON m.id = p.member_id
-      LEFT JOIN staff st ON st."localId" = COALESCE(p.brought_by, m."broughtByStaffLocalId"))`;
+      LEFT JOIN staff st ON st."localId" = COALESCE(p.brought_by, m."broughtByStaffLocalId")
+      LEFT JOIN sync_record pg ON pg.entity = 'prospect_group' AND pg."localId" = p.group_id AND pg."deletedAt" IS NULL)`;
 
 @Injectable()
 export class PotentialCustomersService {
@@ -187,10 +206,40 @@ export class PotentialCustomersService {
         status: r.status,
         member: r.member_id ? { id: r.member_id, fullName: r.member_name } : null,
         broughtBy: r.staff_id != null ? { localId: r.staff_id, fullName: r.staff_name } : null,
+        group: r.group_name != null ? { localId: r.group_id, name: r.group_name } : null,
+        notes: r.notes || null,
       }),
     );
     const all = counts.pending + counts.converted + counts.ignored;
     return { data, total: filter.status ? counts[filter.status] : all, counts: { all, ...counts }, staff };
+  }
+
+  /** Groups asking to join together, newest first, each with who is known so far. */
+  async adminGroups(): Promise<AdminProspectGroup[]> {
+    const [groups, people] = await Promise.all([
+      this.potentialCustomerRepository.query(
+        `SELECT g."localId", g.data->>'name' AS name, s.name AS "serviceName", (g.data->>'people_count')::int AS "peopleCount",
+                g.data->>'notes' AS notes, ${recordTimeSql("g.data->>'created_at'")} AS "createdAt"
+           FROM sync_record g LEFT JOIN service s ON s."localId" = (g.data->>'service_id')::int
+          WHERE g.entity = 'prospect_group' AND g."deletedAt" IS NULL ORDER BY g."localId" DESC`,
+      ) as Promise<Omit<AdminProspectGroup, 'people'>[]>,
+      this.potentialCustomerRepository.query(
+        `${PROSPECTS} SELECT * FROM list WHERE group_name IS NOT NULL ORDER BY "fullName"`,
+      ) as Promise<Record<string, any>[]>,
+    ]);
+    return groups.map((g) => ({
+      ...g,
+      people: people
+        .filter((p) => p.group_id === g.localId)
+        .map((p) => ({
+          key: p.key,
+          fullName: p.fullName,
+          phoneNumber: p.phoneNumber,
+          status: p.status,
+          member: p.member_id ? { id: p.member_id, fullName: p.member_name } : null,
+          broughtBy: p.staff_id != null ? { localId: p.staff_id, fullName: p.staff_name } : null,
+        })),
+    }));
   }
 
   async findUnconverted(

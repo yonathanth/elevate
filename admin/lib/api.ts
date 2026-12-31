@@ -77,6 +77,8 @@ export interface Member {
   objective?: string | null;
   /** Desktop staff id of the assigned trainer */
   trainerStaffId?: number | null;
+  /** Lists only: running add-ons that let them in while they have no running membership */
+  doorAddons?: { name: string; until: string }[];
   createdAt: string;
   updatedAt: string;
 }
@@ -127,6 +129,8 @@ export interface MemberDetails {
   trainer: { id: number; fullName: string } | null;
   /** Staff who brought them in */
   broughtBy: { id: number; fullName: string } | null;
+  /** Running add-ons that let them in while they have no running membership */
+  doorAddons?: { name: string; until: string }[];
   /** Add-on subscriptions, with addonName / variantName filled in */
   addons: (DesktopRow & { addonName: string | null; variantName: string | null })[];
   freezeHistory: DesktopRow[];
@@ -145,6 +149,8 @@ export interface MemberStats {
   newThisMonth: number;
   frozenMembers: number;
   pendingMembers: number;
+  /** Without a running membership, let in by a running add-on */
+  addonOnlyMembers: number;
 }
 
 export interface Attendance {
@@ -152,6 +158,8 @@ export interface Attendance {
   localId: number;
   memberId: number;
   date: string;
+  /** Further check-ins that day */
+  again?: string[];
   member?: Member;
   createdAt: string;
   updatedAt: string;
@@ -303,6 +311,10 @@ export interface MemberQuery extends PaginationQuery {
   serviceType?: string;
   /** Website service (package) id. */
   serviceId?: number;
+  /** Desktop staff id */
+  broughtBy?: number;
+  /** 'addon': let in by an add-on, without a running membership */
+  access?: 'addon';
 }
 
 export interface AttendanceQuery extends PaginationQuery {
@@ -650,6 +662,9 @@ export const membersApi = {
 
   getStats: () => apiFetch<MemberStats>('/api/members/stats'),
 
+  /** Everyone who has brought members in, most first */
+  broughtBy: () => apiFetch<StaffCount[]>('/api/members/brought-by'),
+
   getDetails: (id: number) => apiFetch<MemberDetails>(`/api/members/${id}/details`),
 
   search: (q: string, limit = 10) =>
@@ -773,6 +788,13 @@ export interface PotentialCustomer {
   updatedAt: string;
 }
 
+/** A staff member (desktop id) and how many people they brought */
+export interface StaffCount {
+  localId: number;
+  fullName: string;
+  count: number;
+}
+
 export type ProspectStatus = 'pending' | 'converted' | 'ignored';
 export type ProspectSource = 'website' | 'gym';
 
@@ -789,6 +811,21 @@ export interface Prospect {
   /** The member they became */
   member: { id: number; fullName: string } | null;
   broughtBy: { localId: number; fullName: string } | null;
+  /** People asking to join together, noted at the gym */
+  group: { localId: number; name: string } | null;
+  notes: string | null;
+}
+
+/** A family or company asking to join together */
+export interface ProspectGroup {
+  localId: number;
+  name: string;
+  serviceName: string | null;
+  /** How many they said they are; null when it was not noted */
+  peopleCount: number | null;
+  notes: string | null;
+  createdAt: string;
+  people: Pick<Prospect, 'key' | 'fullName' | 'phoneNumber' | 'status' | 'member' | 'broughtBy'>[];
 }
 
 export interface ProspectQuery {
@@ -807,7 +844,7 @@ export interface ProspectPage {
   /** Per status, for everything else that is filtered */
   counts: Record<ProspectStatus | 'all', number>;
   /** Everyone who has brought somebody */
-  staff: { localId: number; fullName: string; count: number }[];
+  staff: StaffCount[];
 }
 
 export interface CreatePotentialCustomerInput {
@@ -833,6 +870,8 @@ export const potentialCustomersApi = {
 
   list: (query: ProspectQuery) =>
     apiFetch<ProspectPage>(`/api/admin/potential-customers${buildQueryString(query as Record<string, unknown>)}`),
+
+  groups: () => apiFetch<ProspectGroup[]>('/api/admin/potential-customers/groups'),
 };
 
 // Transactions API

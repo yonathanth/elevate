@@ -5,7 +5,11 @@ import { Attendance } from '../entities/attendance.entity';
 import { AttendanceQueryDto } from './dto/attendance-query.dto';
 import { AttendanceStatsDto, TodayAttendanceDto } from './dto/attendance-response.dto';
 import { PaginatedResponseDto, createPaginatedResponse } from '../common/dto/pagination.dto';
-import { addDays, gymDay, gymDayRange, gymDayStart, gymMonthStart } from '../common/gym-time';
+import { recordTimeSql } from '../common/brought-by';
+import { addDays, gymDay, gymDayRange, gymDayStart, gymMonthStart, gymTimeZone } from '../common/gym-time';
+
+/** A day's visit; `again` is when they checked in further times that day. */
+export type Visit = Attendance & { again: Date[] };
 
 @Injectable()
 export class AttendanceService {
@@ -14,7 +18,7 @@ export class AttendanceService {
     private attendanceRepository: Repository<Attendance>,
   ) {}
 
-  async findAll(query: AttendanceQueryDto): Promise<PaginatedResponseDto<Attendance>> {
+  async findAll(query: AttendanceQueryDto): Promise<PaginatedResponseDto<Visit>> {
     const { page = 1, limit = 20, sortBy = 'date', sortOrder = 'DESC', memberId, date, startDate, endDate } = query;
 
     const queryBuilder = this.attendanceRepository.createQueryBuilder('attendance')
@@ -47,9 +51,23 @@ export class AttendanceService {
     const skip = (page - 1) * limit;
     queryBuilder.skip(skip).take(limit);
 
-    const attendance = await queryBuilder.getMany();
+    const attendance = await this.withRepeats(await queryBuilder.getMany());
 
     return createPaginatedResponse(attendance, total, page, limit);
+  }
+
+  /** The gym app keeps one attendance row a day and any further check-ins apart. */
+  private async withRepeats(rows: Attendance[]): Promise<Visit[]> {
+    if (rows.length === 0) return [];
+    const day = (column: string) => `(${column} AT TIME ZONE $2)::date`;
+    const at = recordTimeSql("r.data->>'date'");
+    const found: { id: number; at: Date }[] = await this.attendanceRepository.query(
+      `SELECT a.id, ${at} AS at FROM attendance a
+         JOIN sync_record r ON r.entity = 'repeat_check_in' AND r."deletedAt" IS NULL AND r."memberLocalId" = a."memberLocalId"
+        WHERE a.id = ANY($1) AND ${day(at)} = ${day('a.date')} ORDER BY 2`,
+      [rows.map((r) => r.id), gymTimeZone()],
+    );
+    return rows.map((r) => Object.assign(r, { again: found.filter((f) => f.id === r.id).map((f) => f.at) }));
   }
 
   async findOne(id: number): Promise<Attendance | null> {
@@ -59,7 +77,7 @@ export class AttendanceService {
     });
   }
 
-  async findByMember(memberId: number, query: AttendanceQueryDto): Promise<PaginatedResponseDto<Attendance>> {
+  async findByMember(memberId: number, query: AttendanceQueryDto): Promise<PaginatedResponseDto<Visit>> {
     return this.findAll({ ...query, memberId });
   }
 

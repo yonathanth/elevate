@@ -9,8 +9,11 @@ import {
   type ProspectSource,
   type ProspectStatus,
 } from '@/lib/api';
+import GroupsTab from '@/components/prospects/GroupsTab';
+import { STATUS_LABEL, STATUS_STYLE } from '@/components/prospects/status';
 import DataTable, { Pagination, type Column } from '@/components/admin/DataTable';
 import StatsCard from '@/components/admin/StatsCard';
+import Icon from '@/components/ui/Icon';
 import { GYM_TZ } from '@/lib/dates';
 import Modal, {
   ActiveChip,
@@ -26,12 +29,6 @@ import Modal, {
 
 const PAGE_SIZE = 10;
 
-const STATUS_STYLE: Record<ProspectStatus, string> = {
-  pending: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
-  converted: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  ignored: 'bg-gray-500/10 text-gray-400 border-gray-500/20',
-};
-const STATUS_LABEL: Record<ProspectStatus, string> = { pending: 'Pending', converted: 'Joined', ignored: 'Ignored' };
 const SOURCE_LABEL: Record<ProspectSource, string> = { website: 'Website sign-up', gym: 'Added at the gym' };
 
 /** What the dialog sets; status is set by the cards. */
@@ -41,7 +38,40 @@ interface MoreFilters {
 }
 const NONE: MoreFilters = { source: null, broughtBy: null };
 
+const TABS = [
+  ['people', 'People'],
+  ['groups', 'Groups'],
+] as const;
+
 export default function PotentialCustomersPage() {
+  const [tab, setTab] = useState<'people' | 'groups'>('people');
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-white text-2xl font-bold">Potential Customers</h1>
+        <p className="text-white/60 mt-1">Website sign-ups and people reception noted, with who brought them</p>
+      </div>
+      <nav className="flex gap-6 border-b border-surface-dark-lighter">
+        {TABS.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            aria-current={tab === key ? 'page' : undefined}
+            className={`-mb-px border-b-2 pb-3 text-sm font-medium transition-colors ${
+              tab === key ? 'border-primary text-primary' : 'border-transparent text-white/60 hover:text-white'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {tab === 'people' ? <PeopleTab /> : <GroupsTab />}
+    </div>
+  );
+}
+
+function PeopleTab() {
   const [result, setResult] = useState<ProspectPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
@@ -96,6 +126,17 @@ export default function PotentialCustomersPage() {
           <p className="text-white font-medium">{p.fullName}</p>
           <p className="text-white/40 text-xs">{p.phoneNumber}</p>
           {p.email && <p className="text-white/40 text-xs">{p.email}</p>}
+          {p.group && (
+            <p className="mt-0.5 flex items-center gap-1 text-white/60 text-xs">
+              <Icon name="groups" className="text-sm" />
+              {p.group.name}
+            </p>
+          )}
+          {p.notes && (
+            <p className="mt-0.5 max-w-64 truncate text-white/50 text-xs" title={p.notes}>
+              {p.notes}
+            </p>
+          )}
         </div>
       ),
     },
@@ -137,11 +178,6 @@ export default function PotentialCustomersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-white text-2xl font-bold">Potential Customers</h1>
-        <p className="text-white/60 mt-1">Website sign-ups and people reception noted, with who brought them</p>
-      </div>
-
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatsCard title="All" value={counts?.all ?? '—'} icon="group" color="primary" active={!status} onClick={() => pickStatus(null)} />
         <StatsCard

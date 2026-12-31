@@ -38,6 +38,20 @@ export class MemberQueryDto extends PaginationQueryDto {
   @Type(() => Number)
   @IsInt()
   serviceId?: number;
+
+  @ApiPropertyOptional({ description: 'Desktop id of the staff member who brought them in', example: 9 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  broughtBy?: number;
+
+  @ApiPropertyOptional({
+    description: "'addon': no running membership, let in by a running add-on",
+    enum: ['addon'],
+  })
+  @IsOptional()
+  @IsIn(['addon'])
+  access?: 'addon';
 }
 
 
