@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import Header from "@/components/Header";
-import JoinButton from "@/components/JoinButton";
+import CallButton from "@/components/CallButton";
 import OfferGate from "@/components/OfferGate";
 import SaleHero from "@/components/SaleHero";
-import SalePrices from "@/components/SalePrices";
+import Packages from "@/components/Packages";
 import Snow from "@/components/Snow";
 import VideoTour from "@/components/VideoTour";
 import Facilities from "@/components/Facilities";
@@ -53,12 +53,12 @@ function StandardHero() {
             className="rise mt-8 flex items-center gap-8"
             style={{ animationDelay: "240ms" }}
           >
-            <JoinButton />
+            <CallButton />
             <Link
-              href="#offerings"
+              href="#packages"
               className="text-[15px] text-white/90 underline-offset-4 hover:text-brand hover:underline"
             >
-              See our offerings
+              See our packages
             </Link>
           </div>
         </div>
@@ -118,9 +118,7 @@ export default function Home() {
         </div>
       </div>
 
-      <OfferGate>
-        <SalePrices />
-      </OfferGate>
+      <Packages />
       <Facilities />
       <Offerings />
       <ClassSchedule />

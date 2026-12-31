@@ -1,8 +1,8 @@
-import Link from "next/link";
 import ArrowButton from "./ArrowButton";
+import CallButton from "./CallButton";
 import OfferCountdown from "./OfferCountdown";
 import VideoTour from "./VideoTour";
-import { MAX_DISCOUNT, MAX_SAVING, etb } from "@/lib/offer";
+import { MAX_DISCOUNT } from "@/lib/offer";
 
 /** The homepage hero copy while the Christmas offer runs. */
 export default function SaleHero() {
@@ -23,7 +23,7 @@ export default function SaleHero() {
       </div>
 
       <p className="rise mt-3 text-xl font-bold tracking-tight sm:text-3xl" style={{ animationDelay: "120ms" }}>
-        Save up to {etb(MAX_SAVING)} ETB on your membership
+        On memberships of 3 months or longer
       </p>
 
       <div
@@ -31,16 +31,11 @@ export default function SaleHero() {
         style={{ animationDelay: "240ms" }}
       >
         <OfferCountdown />
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-          <ArrowButton href="/offers" variant="sale">
-            Claim your discount
+        <div className="flex flex-wrap items-center gap-4">
+          <CallButton variant="sale" />
+          <ArrowButton href="/packages" variant="glass">
+            See packages
           </ArrowButton>
-          <Link
-            href="#sale-prices"
-            className="text-[15px] text-white/90 underline-offset-4 hover:text-white hover:underline"
-          >
-            See sale prices
-          </Link>
         </div>
       </div>
     </section>

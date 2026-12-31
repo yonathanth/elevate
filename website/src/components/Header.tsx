@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import JoinButton from "./JoinButton";
+import CallButton from "./CallButton";
 import LogoMark from "./LogoMark";
 import OfferBar from "./OfferBar";
 import { lockScroll } from "@/lib/scroll";
@@ -56,7 +56,7 @@ export default function Header() {
   return (
     <>
     <header className="fixed inset-x-0 top-0 z-40">
-      <OfferBar href={pathname === "/offers" ? "#prices" : "/offers"} showDiscount={pathname !== "/"} />
+      <OfferBar href={pathname === "/packages" ? "#royal" : "/packages"} showDiscount={pathname !== "/"} />
 
       <div
         className={`page-width relative transition-[padding] duration-500 ${
@@ -75,7 +75,7 @@ export default function Header() {
       {/* Padding matches the sections so edges line up. No z-index here,
           so the logo and toggle can still sit above the mobile menu. */}
       <div className="flex items-center justify-between px-6 md:px-12">
-        <div className="flex items-center gap-14 lg:gap-24">
+        <div className="flex items-center gap-8 lg:gap-16 xl:gap-24">
           <Link
             href="/"
             onClick={closeMenu}
@@ -85,7 +85,7 @@ export default function Header() {
             <LogoMark className="h-[1.1em] w-auto shrink-0" />
             Elevate
           </Link>
-          <nav className="hidden gap-8 text-[15px] font-medium md:flex">
+          <nav className="hidden gap-5 text-[15px] font-medium md:flex lg:gap-8">
             {NAV.map((item) => {
               const active = isActive(item.href);
               return (
@@ -110,9 +110,7 @@ export default function Header() {
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="hidden sm:block">
-            <JoinButton size="sm" />
-          </div>
+          <CallButton size="sm" short />
 
           {/* Mobile menu toggle: stays above the overlay so it doubles as the close button */}
           <button
@@ -182,7 +180,7 @@ export default function Header() {
             menuOpen ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
           }`}
         >
-          <JoinButton size="lg" fullWidth />
+          <CallButton size="lg" fullWidth />
           <p className="mt-6 text-center text-sm text-white/50">
             The biggest gym in Ethiopia &amp; East Africa
           </p>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Anton, Urbanist } from "next/font/google";
+import { Anton, Cormorant, Urbanist } from "next/font/google";
 import SmoothScroll from "@/components/SmoothScroll";
 import { MAPS_URL } from "@/lib/contact";
 import { SITE, absoluteUrl } from "@/lib/site";
@@ -13,6 +13,12 @@ const urbanist = Urbanist({
 const anton = Anton({
   variable: "--font-anton",
   weight: "400",
+  subsets: ["latin"],
+});
+
+const cormorant = Cormorant({
+  variable: "--font-cormorant",
+  style: ["normal", "italic"],
   subsets: ["latin"],
 });
 
@@ -113,7 +119,7 @@ const structuredData = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${urbanist.variable} ${anton.variable} h-full antialiased`}>
+    <html lang="en" className={`${urbanist.variable} ${anton.variable} ${cormorant.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <script
           type="application/ld+json"

@@ -18,7 +18,7 @@ export default function OfferBar({ href, showDiscount }: { href: string; showDis
     <OfferGate>
       <Link
         href={href}
-        aria-label={`${OFFER.name}: up to ${MAX_DISCOUNT}% off until ${OFFER.lastDayLabel}. See prices`}
+        aria-label={`${OFFER.name}: up to ${MAX_DISCOUNT}% off until ${OFFER.lastDayLabel}. See packages`}
         className="texture-green offer-red offer-bar group flex h-[var(--offer-bar)] w-full items-center justify-center gap-[2.5vw] whitespace-nowrap px-2 text-[clamp(10px,3.4vw,14px)] font-semibold leading-tight text-white sm:gap-5 sm:text-base"
       >
         <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -50,7 +50,8 @@ export default function OfferBar({ href, showDiscount }: { href: string; showDis
           <InlineCountdown />
         </span>
         <span className="offer-cta flex shrink-0 items-center gap-1.5 rounded-full bg-white px-[2.8vw] py-1.5 text-[clamp(10px,3.3vw,13px)] font-bold text-[#b30d22] transition-transform group-hover:scale-105 sm:px-4 sm:text-sm">
-          See prices
+          <span className="sm:hidden">See</span>
+          <span className="hidden sm:inline">See packages</span>
           <span aria-hidden className="offer-arrow">
             →
           </span>

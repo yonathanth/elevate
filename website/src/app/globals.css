@@ -30,6 +30,7 @@
   --color-brand: var(--brand);
   --font-sans: var(--font-urbanist);
   --font-display: var(--font-anton);
+  --font-graceful: var(--font-cormorant);
 }
 
 html {
@@ -59,6 +60,14 @@ body {
 /* Diagonal light-to-vivid green fill for standout words and numbers */
 @utility text-gradient {
   background: linear-gradient(135deg, #e3ffe6 0%, #8dfa9a 30%, #2fe046 60%, #0ace26 80%, #07a51e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Champagne gold, for the Royal package's name */
+@utility text-gold {
+  background: linear-gradient(120deg, #fff6dd 0%, #ecd08c 38%, #c99d4a 68%, #f3dfae 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

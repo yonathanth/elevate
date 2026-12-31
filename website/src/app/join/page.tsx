@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { connection } from "next/server";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import CallButton from "@/components/CallButton";
 import JoinForm from "@/components/JoinForm";
-import { PHONES } from "@/lib/contact";
 import { CATEGORIES } from "@/lib/offerings";
-import { OFFER, etb, findOffer, monthsLabel, offerRunning } from "@/lib/offer";
 
 export const metadata: Metadata = {
   title: "Join the Gym, Memberships in Ayat, Addis Ababa",
@@ -17,32 +15,14 @@ export const metadata: Metadata = {
 
 // /join?interest=combat&offering=Muay%20Thai (from "Book now" on /offerings) shows that
 // offering in place of the interest pills. Only names that exist in the category are
-// accepted. /join?offer=gym-power&months=3 (from /offers) does the same for a package on
-// offer; its price goes along in the notes so reception honours what was shown.
+// accepted.
 // Reading searchParams is request-time data, so this streams in under <Suspense>.
 async function PreselectedJoinForm({
   searchParams,
 }: {
   searchParams: PageProps<"/join">["searchParams"];
 }) {
-  const { interest, offering, offer, months } = await searchParams;
-  // The offer's last day is checked against the clock, so only once there is a request.
-  if (offer) await connection();
-  const chosen = offer && offerRunning() ? findOffer(offer, months) : null;
-  if (chosen) {
-    const { group, pkg, price } = chosen;
-    const discount = price.percent > 0 ? `, ${price.percent}% off ${etb(price.original)}` : "";
-    const each = pkg.perPerson ? " per person" : "";
-    return (
-      <JoinForm
-        selection={{
-          label: `${pkg.name}, ${monthsLabel(price.months)}: ${etb(price.final)} ETB${each}`,
-          value: `${OFFER.name}: ${pkg.name} (${group.title}), ${monthsLabel(price.months)}, ${etb(price.final)} ETB${each}${discount}`,
-        }}
-      />
-    );
-  }
-
+  const { interest, offering } = await searchParams;
   const category = CATEGORIES.find((c) => c.id === interest);
   if (!category) return <JoinForm />;
 
@@ -59,8 +39,6 @@ async function PreselectedJoinForm({
 }
 
 export default function JoinPage(props: PageProps<"/join">) {
-  const phone = PHONES[0];
-
   return (
     <main>
       <Header />
@@ -80,27 +58,18 @@ export default function JoinPage(props: PageProps<"/join">) {
             className="rise mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-white/65 sm:text-base"
             style={{ animationDelay: "100ms" }}
           >
-            Leave your name and number. We&apos;ll handle the rest.
+            The quickest way is to call us. Or leave your name and number, and we&apos;ll call you.
           </p>
+
+          <div className="rise mt-8" style={{ animationDelay: "150ms" }}>
+            <CallButton size="lg" />
+          </div>
 
           <div className="rise mt-10" style={{ animationDelay: "200ms" }}>
             <Suspense fallback={<JoinForm />}>
               <PreselectedJoinForm searchParams={props.searchParams} />
             </Suspense>
           </div>
-
-          <p
-            className="rise mt-8 text-sm text-white/45"
-            style={{ animationDelay: "300ms" }}
-          >
-            Rather talk?{" "}
-            <a
-              href={`tel:${phone.tel}`}
-              className="font-medium text-white/80 underline-offset-4 hover:text-brand hover:underline"
-            >
-              Call {phone.display}
-            </a>
-          </p>
         </div>
       </section>
 
