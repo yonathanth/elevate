@@ -32,7 +32,7 @@ export default function SaleHero() {
       >
         <OfferCountdown />
         <div className="flex flex-wrap items-center gap-4">
-          <CallButton variant="sale" />
+          <CallButton />
           <ArrowButton href="/packages" variant="glass">
             See packages
           </ArrowButton>

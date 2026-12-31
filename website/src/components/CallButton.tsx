@@ -2,7 +2,7 @@ import { RECEPTION } from "@/lib/contact";
 
 type Props = {
   size?: "sm" | "md" | "lg";
-  variant?: "solid" | "dark" | "sale" | "outline";
+  variant?: "solid" | "dark";
   fullWidth?: boolean;
   /** Only "Call us" on small screens, where the number doesn't fit. */
   short?: boolean;
@@ -17,8 +17,6 @@ const SIZES = {
 const VARIANTS = {
   solid: "bg-gradient-brand text-black",
   dark: "bg-black text-white",
-  sale: "bg-[#c5122a] text-white shadow-[0_6px_28px_-6px_rgba(255,43,68,0.7)]",
-  outline: "border border-white/20 text-white hover:border-brand/60 hover:text-brand",
 };
 
 /** Calls reception. The number is written out, for visitors on a computer. */

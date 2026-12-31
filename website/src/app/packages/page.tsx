@@ -35,7 +35,7 @@ function PackageCard({ pkg }: { pkg: Package }) {
       </ul>
 
       <div className="mt-auto">
-        <CallButton variant="outline" fullWidth />
+        <CallButton fullWidth />
       </div>
     </article>
   );
