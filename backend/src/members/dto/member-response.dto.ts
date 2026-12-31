@@ -150,6 +150,9 @@ export class MemberDetailsDto {
   @ApiPropertyOptional({ example: { id: 3, fullName: 'Dawit' }, nullable: true })
   trainer: { id: number; fullName: string } | null;
 
+  @ApiPropertyOptional({ example: { id: 5, fullName: 'Sara' }, nullable: true, description: 'Staff who brought them in' })
+  broughtBy: { id: number; fullName: string } | null;
+
   @ApiProperty({
     description: 'Add-on subscriptions, newest first, with addonName and variantName filled in',
   })

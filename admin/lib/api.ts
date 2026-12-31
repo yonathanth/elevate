@@ -52,6 +52,8 @@ export interface PaginatedResponse<T> {
 
 export interface Member {
   id: number;
+  /** Desktop member id; on members nested in attendance, which lack memberId */
+  localId?: number;
   memberId: string;
   fullName: string;
   phone: string;
@@ -123,6 +125,8 @@ export type RecordEntity =
 
 export interface MemberDetails {
   trainer: { id: number; fullName: string } | null;
+  /** Staff who brought them in */
+  broughtBy: { id: number; fullName: string } | null;
   /** Add-on subscriptions, with addonName / variantName filled in */
   addons: (DesktopRow & { addonName: string | null; variantName: string | null })[];
   freezeHistory: DesktopRow[];
@@ -696,7 +700,48 @@ export interface StaffQuery {
   search?: string;
 }
 
+/** good: green, fair: yellow, poor: red */
+export type Level = 'good' | 'fair' | 'poor';
+
+export interface StaffOverviewRow {
+  id: number;
+  localId: number;
+  fullName: string;
+  phoneNumber: string | null;
+  role: string | null;
+  status: string | null;
+  active: boolean;
+  /** Days they came against the work days that passed */
+  attendance: { present: number; expected: number; missed: number; rate: number | null; level: Level | null };
+  /** Usual first check-in, minutes after midnight */
+  usualIn: number | null;
+  today: { first: string; last: string; scans: number } | null;
+  isSales: boolean;
+  /** Members who joined and prospects who registered through them in these days */
+  brought: { members: number; prospects: number; membersEver: number; level: Level | null };
+}
+
+export interface StaffOverview {
+  from: string;
+  to: string;
+  days: number;
+  /** New members expected of a sales person in 30 days */
+  salesTarget: number;
+  staff: StaffOverviewRow[];
+}
+
+/** People one staff member brought in; a list is null when this account may not see it. */
+export interface BroughtIn {
+  members: { id: number; fullName: string; status: string; joinedAt: string; serviceName: string | null }[] | null;
+  prospects: { id: number; fullName: string; status: string; registeredAt: string }[] | null;
+}
+
 export const staffApi = {
+  overview: (from: string, to: string) => apiFetch<StaffOverview>(`/api/staff/overview${buildQueryString({ from, to })}`),
+  brought: (id: number, from: string, to: string) =>
+    apiFetch<BroughtIn>(`/api/staff/${id}/brought${buildQueryString({ from, to })}`),
+  setSalesTarget: (target: number) =>
+    apiFetch<{ target: number }>('/api/staff/sales-target', { method: 'PUT', body: JSON.stringify({ target }) }),
   getAll: (query: StaffQuery = {}) =>
     apiFetch<PaginatedResponse<Staff>>(`/api/staff${buildQueryString(query as Record<string, unknown>)}`),
   getOne: (id: number) => apiFetch<Staff>(`/api/staff/${id}`),
@@ -728,6 +773,43 @@ export interface PotentialCustomer {
   updatedAt: string;
 }
 
+export type ProspectStatus = 'pending' | 'converted' | 'ignored';
+export type ProspectSource = 'website' | 'gym';
+
+/** A website sign-up, or a prospect reception added in the gym app. */
+export interface Prospect {
+  key: string;
+  source: ProspectSource;
+  fullName: string;
+  phoneNumber: string;
+  email: string | null;
+  serviceName: string | null;
+  registeredAt: string;
+  status: ProspectStatus;
+  /** The member they became */
+  member: { id: number; fullName: string } | null;
+  broughtBy: { localId: number; fullName: string } | null;
+}
+
+export interface ProspectQuery {
+  status?: ProspectStatus;
+  source?: ProspectSource;
+  /** Desktop staff id */
+  broughtBy?: number;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface ProspectPage {
+  data: Prospect[];
+  total: number;
+  /** Per status, for everything else that is filtered */
+  counts: Record<ProspectStatus | 'all', number>;
+  /** Everyone who has brought somebody */
+  staff: { localId: number; fullName: string; count: number }[];
+}
+
 export interface CreatePotentialCustomerInput {
   fullName: string;
   phoneNumber: string;
@@ -749,15 +831,8 @@ export const potentialCustomersApi = {
       body: JSON.stringify(input),
     }),
 
-  getPotentialCustomers: (
-    status?: 'pending' | 'converted' | 'ignored',
-    limit?: number,
-    offset?: number,
-    search?: string
-  ) =>
-    apiFetch<{ data: PotentialCustomer[]; total: number }>(
-      `/api/admin/potential-customers${buildQueryString({ status, limit, offset, search } as Record<string, unknown>)}`
-    ),
+  list: (query: ProspectQuery) =>
+    apiFetch<ProspectPage>(`/api/admin/potential-customers${buildQueryString(query as Record<string, unknown>)}`),
 };
 
 // Transactions API
@@ -774,6 +849,125 @@ export const transactionsApi = {
     apiFetch<PaginatedResponse<Transaction>>(
       `/api/transactions/member/${memberId}${buildQueryString(query as Record<string, unknown>)}`
     ),
+};
+
+// Payroll: set up, calculated and paid here by admins. Never sent to the gym app.
+export interface PayoutLine {
+  kind: 'base' | 'deduction' | 'commission' | string;
+  label: string;
+  amount: number;
+  detail?: { expected?: number; attended?: number; payments?: number; revenue?: number };
+}
+
+/** building: the period is running (an estimate); due: ended, waiting to be paid; paid: paid, figures frozen. */
+export type PayoutStatus = 'building' | 'due' | 'paid';
+
+export interface Payout {
+  id: number;
+  staffLocalId: number;
+  staffName: string;
+  periodStart: string;
+  periodLast: string;
+  status: PayoutStatus;
+  calculatedAmount: number;
+  lines: PayoutLine[];
+  computedAt: string | null;
+  payment: {
+    paidAmount: number;
+    paidDate: string;
+    paymentMethod: string | null;
+    note: string | null;
+    paidByName: string;
+    paidAt: string;
+  } | null;
+}
+
+export interface PayPayoutInput {
+  paidAmount: number;
+  paidDate: string;
+  paymentMethod?: string | null;
+  note?: string | null;
+}
+
+export type BaseType = 'none' | 'monthly' | 'daily';
+export type ShareScope =
+  | 'brought_first'
+  | 'brought_members'
+  | 'assigned_members' | 'addon_trainer' | 'drop_in_instructor' | 'service';
+export type ShareTarget = 'plan' | 'addon' | 'drop_in';
+
+export interface PaySetup {
+  baseType: BaseType;
+  baseAmount: number;
+  /** monthly on the start day, or every cycleDays days */
+  cycle: 'monthly' | 'days';
+  cycleDays: number;
+  /** YYYY-MM-DD */
+  cycleStart: string;
+  deductAbsence: boolean;
+  /** ISO weekdays, 1 = Monday */
+  workDays: number[];
+  active: boolean;
+}
+
+export interface RevenueShare {
+  id?: number | null;
+  scope: ShareScope;
+  targetKind: ShareTarget | null;
+  targetLocalId: number | null;
+  rateType: 'percent' | 'fixed';
+  rate: number;
+  /** In words, from the server */
+  description?: string;
+}
+
+export interface StaffPay {
+  staffLocalId: number;
+  name: string;
+  role: string | null;
+  status: string | null;
+  setup: (PaySetup & { updatedAt: string; updatedByName: string | null }) | null;
+  shares: RevenueShare[];
+  current: { periodStart: string; periodLast: string; amount: number } | null;
+  due: { count: number; amount: number };
+}
+
+export type PayTargets = Record<ShareTarget, { id: number; name: string }[]>;
+
+export const payrollApi = {
+  staff: () => apiFetch<{ staff: StaffPay[]; targets: PayTargets }>('/api/payroll/staff'),
+  save: (staffLocalId: number, body: { setup: PaySetup; shares: RevenueShare[] }) =>
+    apiFetch<StaffPay>(`/api/payroll/staff/${staffLocalId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        // Only the setup itself: a saved setup also carries who changed it and when.
+        setup: {
+          baseType: body.setup.baseType,
+          baseAmount: body.setup.baseAmount,
+          cycle: body.setup.cycle,
+          cycleDays: body.setup.cycleDays,
+          cycleStart: body.setup.cycleStart,
+          deductAbsence: body.setup.deductAbsence,
+          workDays: body.setup.workDays,
+          active: body.setup.active,
+        },
+        shares: body.shares.map(({ id, scope, targetKind, targetLocalId, rateType, rate }) => ({
+          id: id ?? null,
+          scope,
+          targetKind,
+          targetLocalId,
+          rateType,
+          rate,
+        })),
+      }),
+    }),
+  payouts: () => apiFetch<{ payouts: Payout[]; paymentMethods: string[] }>('/api/payroll/payouts'),
+  pay: (id: number, input: PayPayoutInput) =>
+    apiFetch<Payout>(`/api/payroll/payouts/${id}/pay`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  unpay: (id: number) => apiFetch<Payout>(`/api/payroll/payouts/${id}/unpay`, { method: 'POST' }),
 };
 
 // Inventory (synced from the desktop, read-only here). Quantities are base units.

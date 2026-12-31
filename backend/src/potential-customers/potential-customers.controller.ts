@@ -4,6 +4,7 @@ import {
   Get,
   Body,
   Query,
+  Request,
   HttpCode,
   HttpStatus,
   UsePipes,
@@ -22,7 +23,9 @@ import { CreatePotentialCustomerDto } from './dto/create-potential-customer.dto'
 import { PotentialCustomerResponseDto } from './dto/potential-customer-response.dto';
 import { ApiKey } from '../auth/api-key.decorator';
 import { Auth } from '../auth/auth.decorator';
-import { RequirePermission } from '../auth/permissions';
+import { can, RequirePermission } from '../auth/permissions';
+import type { AuthUser } from '../auth/roles.guard';
+import { AdminProspectQueryDto } from './dto/admin-prospect-query.dto';
 
 @ApiTags('potential-customers')
 @Controller('api')
@@ -95,42 +98,23 @@ export class PotentialCustomersController {
   @Get('admin/potential-customers')
   @Auth('admin', 'supervisor')
   @RequirePermission('prospects.view')
-  @UsePipes(new ValidationPipe({ transform: true }))
   @ApiOperation({
-    summary: 'Get potential customers (Admin)',
-    description: 'Fetches potential customers for admin dashboard (requires JWT)',
+    summary: 'Potential customers for the management app',
+    description: 'Website sign-ups and gym app prospects, with who brought them and a count per status',
   })
   @ApiBearerAuth()
-  @ApiResponse({
-    status: 200,
-    description: 'List of potential customers',
-    schema: {
-      type: 'object',
-      properties: {
-        data: {
-          type: 'array',
-          items: { $ref: '#/components/schemas/PotentialCustomerResponseDto' },
-        },
-        total: { type: 'number' },
-      },
-    },
-  })
   @ApiResponse({
     status: 401,
     description: 'Unauthorized - invalid or missing JWT token',
   })
   async getPotentialCustomersAdmin(
-    @Query('status') status?: 'pending' | 'converted' | 'ignored',
-    @Query('limit') limit?: number,
-    @Query('offset') offset?: number,
-    @Query('search') search?: string,
-  ): Promise<{ data: PotentialCustomerResponseDto[]; total: number }> {
-    return this.potentialCustomersService.findAll(
-      status,
-      limit ? parseInt(limit.toString(), 10) : undefined,
-      offset ? parseInt(offset.toString(), 10) : undefined,
-      search,
-    );
+    @Query() query: AdminProspectQueryDto,
+    @Request() req: { user: AuthUser },
+  ) {
+    const { limit = 10, offset = 0, ...filter } = query;
+    const page = await this.potentialCustomersService.adminList(filter, limit, offset);
+    // The member's name and link only for accounts that may see members.
+    if (can(req.user, 'members.view')) return page;
+    return { ...page, data: page.data.map((p) => ({ ...p, member: null })) };
   }
 }
-

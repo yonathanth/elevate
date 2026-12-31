@@ -358,6 +358,15 @@ export default function MemberDetailPage({ params }: Props) {
                   </div>
                 </div>
               )}
+              {details?.broughtBy && (
+                <div className="flex items-center gap-3">
+                  <Icon name="person_add" className="text-white/40" />
+                  <div>
+                    <p className="text-white/40 text-xs">Brought by</p>
+                    <p className="text-white">{details.broughtBy.fullName}</p>
+                  </div>
+                </div>
+              )}
               {details?.group && (
                 <div className="flex items-center gap-3">
                   <Icon name="groups" className="text-white/40" />

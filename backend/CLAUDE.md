@@ -9,7 +9,8 @@ NestJS + TypeORM + PostgreSQL (Neon), Passport/JWT. Serves three clients:
 ## Accounts and roles
 - Roles: `admin` (full control) and `supervisor` (role defaults plus per-account grants/denies, `src/auth/permissions.ts`).
 - Only an admin creates, edits, (de)activates accounts and sets permissions. Sync never creates or changes accounts.
-- No member or trainer logins, no portals, no payroll, no online payments. Don't re-add them without being asked.
+- No member, trainer or staff logins, no portals, no payslips, no online payments. Don't re-add them without being asked.
+- Payroll (`src/payroll`) is admin-only and web-only: pay setup, calculated pay periods, marking them paid. It never writes to the desktop; the expense is entered there by hand.
 - RBAC is enforced on the backend (`@Auth`, `@RequirePermission`, `account-policy.ts`); `route-access.spec.ts` fails if a route ships unguarded.
 
 ## Database

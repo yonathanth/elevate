@@ -204,7 +204,10 @@ export default function ServicesPage() {
                         </p>
                       </div>
                       <p className="text-white/40 text-xs">
-                        per {service.durationUnit ? service.durationUnit.slice(0, -1) : 'period'}
+                        per{' '}
+                        {service.duration === 1 && service.durationUnit
+                          ? service.durationUnit.slice(0, -1)
+                          : formatDuration(service.duration, service.durationUnit)}
                       </p>
                     </div>
                   </div>

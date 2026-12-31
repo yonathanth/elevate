@@ -43,8 +43,9 @@ describe('effectivePermissions', () => {
     ).not.toContain('made.up');
   });
 
-  it('has no payroll permissions', () => {
-    expect(ALL_PERMISSIONS.some((k) => k.startsWith('payroll') || k.startsWith('payslip'))).toBe(false);
+  it('keeps payroll to admins', () => {
+    expect(effectivePermissions('supervisor', [{ permission: 'payroll.manage', effect: 'grant' }])).not.toContain('payroll.manage');
+    expect(effectivePermissions('admin')).toContain('payroll.manage');
   });
 
   it('keeps business figures and money away from supervisors by default', () => {

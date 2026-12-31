@@ -178,7 +178,7 @@ export default function DashboardPage() {
                       className="h-full bg-gradient-to-r from-primary/60 to-primary rounded-full transition-all duration-500"
                       style={{
                         width: `${Math.min(
-                          (month.revenue / (revenue?.thisMonth || 1)) * 100,
+                          (Math.max(month.revenue, 0) / Math.max(1, ...revenue.byMonth.map((m) => m.revenue))) * 100,
                           100
                         )}%`,
                       }}

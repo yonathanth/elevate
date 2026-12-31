@@ -22,7 +22,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const sectionName = (pathname.split('/')[2] || 'dashboard').replaceAll('-', ' ');
+  const sectionName = (pathname.split('/')[1] || 'dashboard').replace(/^sms$/, 'SMS').replaceAll('-', ' ');
 
   const signOut = () => {
     logout();

@@ -121,6 +121,11 @@ export class Member {
   @Column({ type: 'int', nullable: true })
   trainerStaffLocalId: number | null;
 
+  /** Desktop staff id of whoever brought them in, set for those who were never a prospect. */
+  @Column({ type: 'int', nullable: true })
+  @Index('idx_member_brought_by')
+  broughtByStaffLocalId: number | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

@@ -9,6 +9,10 @@ interface StatsCardProps {
   };
   subtitle?: string;
   color?: 'primary' | 'green' | 'blue' | 'orange' | 'red';
+  /** Makes the card a filter button. */
+  onClick?: () => void;
+  /** This card's filter is the one applied. */
+  active?: boolean;
 }
 
 const colorClasses = {
@@ -26,18 +30,26 @@ export default function StatsCard({
   trend,
   subtitle,
   color = 'primary',
+  onClick,
+  active = false,
 }: StatsCardProps) {
+  const Box = onClick ? 'button' : 'div';
   return (
-    <div className="portal-stat relative overflow-hidden bg-surface-dark rounded-xl p-4">
-      <div className="relative flex items-center gap-3">
+    <Box
+      {...(onClick ? { type: 'button' as const, onClick, 'aria-pressed': active } : {})}
+      className={`portal-stat @container relative overflow-hidden bg-surface-dark rounded-xl p-4 text-left ${
+        onClick ? 'cursor-pointer transition-shadow hover:ring-1 hover:ring-white/20' : ''
+      } ${active ? 'ring-1 ring-primary hover:ring-primary' : ''}`}
+    >
+      <div className="relative flex flex-col items-start gap-3 @3xs:flex-row @3xs:items-center">
         <div
           className={`size-10 shrink-0 rounded-lg flex items-center justify-center ring-1 ring-inset ring-white/5 ${colorClasses[color]}`}
         >
           <Icon name={icon} className="text-xl" />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-white/55 text-xs sm:text-sm truncate">{title}</p>
+            <p className="text-white/55 text-xs sm:text-sm">{title}</p>
             {trend && (
               <div
                 className={`flex shrink-0 items-center gap-0.5 text-xs font-medium ${
@@ -52,9 +64,9 @@ export default function StatsCard({
           <p className="text-white text-xl sm:text-2xl font-semibold tracking-tight break-words tabular-nums leading-tight">
             {value}
           </p>
-          {subtitle && <p className="text-white/40 text-xs truncate">{subtitle}</p>}
+          {subtitle && <p className="text-white/40 text-xs">{subtitle}</p>}
         </div>
       </div>
-    </div>
+    </Box>
   );
 }

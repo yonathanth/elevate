@@ -3,10 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { SiteSetting } from '../entities/site-setting.entity';
+import { DEFAULT_SALES_TARGET } from '../staff/staff-metrics';
 import { AuditActor, WebAuditService } from '../web-audit/web-audit.service';
 
 export const FINANCE_START_DATE = 'finance_start_date';
 export const FINANCE_START_AT = 'finance_start_at';
+export const SALES_TARGET = 'sales_target_30_days';
 
 /** The moment a gym-calendar date begins, in that time zone, as an ISO instant. */
 export function startOfDayIn(date: string, timeZone: string): string {
@@ -45,6 +47,24 @@ export class SiteSettingsService {
   async financeStartDate(): Promise<string | null> {
     const row = await this.settings.findOne({ where: { key: FINANCE_START_DATE } });
     return row?.value ?? null;
+  }
+
+  /** New members a sales person should bring in 30 days. */
+  async salesTarget(): Promise<number> {
+    const row = await this.settings.findOne({ where: { key: SALES_TARGET } });
+    return Number(row?.value) || DEFAULT_SALES_TARGET;
+  }
+
+  async setSalesTarget(actor: AuditActor, target: number): Promise<number> {
+    await this.settings.save({ key: SALES_TARGET, value: String(target) });
+    await this.webAudit.record(
+      actor,
+      'settings',
+      'update',
+      `Sales target is now ${target} new members per person in 30 days`,
+      { salesTarget: target },
+    );
+    return target;
   }
 
   async setFinanceStartDate(actor: AuditActor, date: string | null): Promise<string | null> {

@@ -369,55 +369,48 @@ export class TransactionsService {
       )?.total || '0',
     );
 
+    // This month against last month, whatever filter is applied to the rest.
     const thisMonthIncome = parseFloat(
       (
-        await this.applyStatsFilters(
-          this.transactionRepository
-            .createQueryBuilder('transaction')
-            .select('SUM(transaction.amount)', 'total')
-            .where(inflowsWhere)
-            .andWhere('transaction.transactionDate >= :startOfMonth', { startOfMonth }),
-          query,
-        ).getRawOne()
+        await this.transactionRepository
+          .createQueryBuilder('transaction')
+          .select('SUM(transaction.amount)', 'total')
+          .where(inflowsWhere)
+          .andWhere('transaction.transactionDate >= :startOfMonth', { startOfMonth })
+          .getRawOne()
       )?.total || '0',
     );
     const thisMonthOutflows = parseFloat(
       (
-        await this.applyStatsFilters(
-          this.transactionRepository
-            .createQueryBuilder('transaction')
-            .select('SUM(transaction.amount)', 'total')
-            .where(outflowsWhere)
-            .andWhere('transaction.transactionDate >= :startOfMonth', { startOfMonth }),
-          query,
-        ).getRawOne()
+        await this.transactionRepository
+          .createQueryBuilder('transaction')
+          .select('SUM(transaction.amount)', 'total')
+          .where(outflowsWhere)
+          .andWhere('transaction.transactionDate >= :startOfMonth', { startOfMonth })
+          .getRawOne()
       )?.total || '0',
     );
 
     const lastMonthIncome = parseFloat(
       (
-        await this.applyStatsFilters(
-          this.transactionRepository
-            .createQueryBuilder('transaction')
-            .select('SUM(transaction.amount)', 'total')
-            .where(inflowsWhere)
-            .andWhere('transaction.transactionDate >= :startOfLastMonth', { startOfLastMonth })
-            .andWhere('transaction.transactionDate < :startOfMonth', { startOfMonth }),
-          query,
-        ).getRawOne()
+        await this.transactionRepository
+          .createQueryBuilder('transaction')
+          .select('SUM(transaction.amount)', 'total')
+          .where(inflowsWhere)
+          .andWhere('transaction.transactionDate >= :startOfLastMonth', { startOfLastMonth })
+          .andWhere('transaction.transactionDate < :startOfMonth', { startOfMonth })
+          .getRawOne()
       )?.total || '0',
     );
     const lastMonthOutflows = parseFloat(
       (
-        await this.applyStatsFilters(
-          this.transactionRepository
-            .createQueryBuilder('transaction')
-            .select('SUM(transaction.amount)', 'total')
-            .where(outflowsWhere)
-            .andWhere('transaction.transactionDate >= :startOfLastMonth', { startOfLastMonth })
-            .andWhere('transaction.transactionDate < :startOfMonth', { startOfMonth }),
-          query,
-        ).getRawOne()
+        await this.transactionRepository
+          .createQueryBuilder('transaction')
+          .select('SUM(transaction.amount)', 'total')
+          .where(outflowsWhere)
+          .andWhere('transaction.transactionDate >= :startOfLastMonth', { startOfLastMonth })
+          .andWhere('transaction.transactionDate < :startOfMonth', { startOfMonth })
+          .getRawOne()
       )?.total || '0',
     );
 

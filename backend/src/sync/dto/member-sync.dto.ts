@@ -131,6 +131,11 @@ export class MemberSyncDto {
   @IsOptional()
   @IsInt()
   trainerStaffId?: number | null;
+
+  /** Who brought them in (protocol 6). */
+  @IsOptional()
+  @IsInt()
+  broughtByStaffId?: number | null;
 }
 
 

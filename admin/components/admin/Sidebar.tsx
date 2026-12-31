@@ -35,6 +35,7 @@ const navSections: { label: string; items: NavItem[] }[] = [
     label: 'Business',
     items: [
       { name: 'Transactions', href: '/transactions', icon: 'payments', permission: 'finance.view' },
+      { name: 'Payroll', href: '/payroll', icon: 'account_balance_wallet', permission: 'payroll.manage' },
       { name: 'Services', href: '/services', icon: 'category', permission: 'services.view' },
       { name: 'Catalog', href: '/catalog', icon: 'inventory_2', permission: 'services.view' },
       { name: 'Inventory', href: '/inventory', icon: 'warehouse', exact: true, permission: 'inventory.view' },

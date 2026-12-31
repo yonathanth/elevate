@@ -1,6 +1,8 @@
 import {
+  Body,
   Controller,
   Get,
+  Put,
   Param,
   Query,
   ParseIntPipe,
@@ -15,15 +17,27 @@ import {
   ApiParam,
   ApiQuery,
 } from '@nestjs/swagger';
-import { StaffService } from './staff.service';
+import { IsInt, Max, Min } from 'class-validator';
+import { StaffOverview, StaffService } from './staff.service';
+import { SiteSettingsService } from '../site-settings/site-settings.service';
+import { AuditActor } from '../web-audit/web-audit.service';
+import { Roles } from '../auth/roles';
+import { gymDay } from '../common/gym-time';
 import { StaffQueryDto } from './dto/staff-query.dto';
 import { Auth } from '../auth/auth.decorator';
 import type { AuthUser } from '../auth/roles.guard';
-import { RequirePermission } from '../auth/permissions';
+import { can, RequirePermission } from '../auth/permissions';
 import { redactStaff } from '../auth/redact';
 import { PaginatedResponseDto } from '../common/dto/pagination.dto';
 import { Staff } from '../entities/staff.entity';
 import { StaffAttendance } from '../entities/staff-attendance.entity';
+
+class SalesTargetDto {
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  target: number;
+}
 
 @ApiTags('staff')
 @Controller('api/staff')
@@ -31,7 +45,47 @@ import { StaffAttendance } from '../entities/staff-attendance.entity';
 @RequirePermission('staff.view')
 @ApiBearerAuth('bearer')
 export class StaffController {
-  constructor(private readonly staffService: StaffService) {}
+  constructor(
+    private readonly staffService: StaffService,
+    private readonly settings: SiteSettingsService,
+  ) {}
+
+  @Get('overview')
+  @ApiOperation({
+    summary: 'Everyone with their attendance and the people they brought in',
+    description: 'Over the days from..to (YYYY-MM-DD, both counted); the last 30 days by default',
+  })
+  async overview(
+    @Request() req: { user: AuthUser },
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ): Promise<StaffOverview> {
+    const out = await this.staffService.overview(from, to);
+    return { ...out, staff: out.staff.map((s) => redactStaff(req.user, s)) };
+  }
+
+  @Put('sales-target')
+  @Roles('admin')
+  @ApiOperation({ summary: 'New members a sales person should bring in 30 days (admins)' })
+  async setSalesTarget(@Request() req: { user: AuditActor }, @Body() body: SalesTargetDto) {
+    return { target: await this.settings.setSalesTarget(req.user, body.target) };
+  }
+
+  @Get(':id/brought')
+  @ApiOperation({ summary: 'Members and prospects this person brought in, between two days' })
+  async brought(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req: { user: AuthUser },
+    @Query('from') from: string,
+    @Query('to') to: string,
+  ) {
+    const found = await this.staffService.broughtBy(id, from, to);
+    // Names only for accounts that may open those lists; null means "not for you".
+    return {
+      members: can(req.user, 'members.view') ? found.members : null,
+      prospects: can(req.user, 'prospects.view') ? found.prospects : null,
+    };
+  }
 
   @Get()
   @ApiOperation({
@@ -86,8 +140,8 @@ export class StaffController {
     if (!staff) {
       throw new NotFoundException(`Staff with ID ${id} not found`);
     }
-    const from = fromDate || new Date().toISOString().slice(0, 10);
-    const to = toDate || new Date().toISOString().slice(0, 10);
+    const from = fromDate || gymDay();
+    const to = toDate || gymDay();
     return this.staffService.findAttendanceByStaff(id, from, to);
   }
 }

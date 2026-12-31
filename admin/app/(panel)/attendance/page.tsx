@@ -100,7 +100,7 @@ export default function AttendancePage() {
               {record.member?.fullName || 'Unknown'}
             </p>
             <p className="text-white/40 text-xs">
-              {record.member?.memberId || '-'}
+              {record.member?.memberId || record.member?.localId || '-'}
             </p>
             <p className="text-white/50 text-xs">
               Service: {record.member?.service?.name || record.member?.serviceType || '-'}

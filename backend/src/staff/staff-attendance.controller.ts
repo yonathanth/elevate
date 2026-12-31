@@ -16,6 +16,7 @@ import { Auth } from '../auth/auth.decorator';
 import type { AuthUser } from '../auth/roles.guard';
 import { RequirePermission } from '../auth/permissions';
 import { redactStaff } from '../auth/redact';
+import { gymDay } from '../common/gym-time';
 import { StaffAttendance } from '../entities/staff-attendance.entity';
 
 @ApiTags('staff-attendance')
@@ -38,7 +39,7 @@ export class StaffAttendanceController {
     @Query('date') date: string,
     @Request() req: { user: AuthUser },
   ): Promise<StaffAttendance[]> {
-    const dateStr = date || new Date().toISOString().slice(0, 10);
+    const dateStr = date || gymDay();
     const rows = await this.staffService.findByDate(dateStr);
     return rows.map((r) => (r.staff ? { ...r, staff: redactStaff(req.user, r.staff) } : r));
   }

@@ -18,7 +18,9 @@ export class AttendanceService {
     const { page = 1, limit = 20, sortBy = 'date', sortOrder = 'DESC', memberId, date, startDate, endDate } = query;
 
     const queryBuilder = this.attendanceRepository.createQueryBuilder('attendance')
-      .leftJoinAndSelect('attendance.member', 'member');
+      .leftJoinAndSelect('attendance.member', 'member')
+      .leftJoin('member.service', 'service')
+      .addSelect(['service.id', 'service.name']);
 
     // Member filter
     if (memberId) {

@@ -37,8 +37,10 @@ import {
 /**
  * Bumped when the payload gains something an older API would reject. The desktop
  * reads it from GET /api/sync/status and only sends what this version accepts.
+ * 6: members carry broughtByStaffId, and every prospect row comes as a 'prospect'
+ * record (not 'potential_customer', whose deletions name website leads).
  */
-export const SYNC_PROTOCOL_VERSION = 5;
+export const SYNC_PROTOCOL_VERSION = 6;
 
 /** Desktop tables that have their own entity here, by desktop table name. */
 const TYPED_ENTITIES: Record<string, any> = {
@@ -567,6 +569,7 @@ export class SyncService {
         remark: memberDto.remark,
         objective: memberDto.objective,
         trainerStaffLocalId: memberDto.trainerStaffId ?? null,
+        broughtByStaffLocalId: memberDto.broughtByStaffId ?? null,
         lastSyncedAt: new Date(),
         deletedAt: null,
       };
@@ -628,6 +631,7 @@ export class SyncService {
             'remark',
             'objective',
             'trainerStaffLocalId',
+            'broughtByStaffLocalId',
             'updatedAt',
             'lastSyncedAt',
             'deletedAt',

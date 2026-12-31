@@ -19,6 +19,7 @@ export type Permission =
   | 'finance.view'
   | 'finance.export'
   | 'finance.settings'
+  | 'payroll.manage'
   | 'inventory.view'
   | 'inventory.money.view'
   | 'accounts.view'

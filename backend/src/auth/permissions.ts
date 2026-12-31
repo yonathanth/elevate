@@ -158,6 +158,15 @@ export const PERMISSIONS: readonly PermissionDef[] = [
 
 
   {
+    key: 'payroll.manage',
+    area: 'Payroll',
+    action: 'manage',
+    label: 'Staff pay and payouts',
+    adminOnly: true,
+    grantableTo: [],
+  },
+
+  {
     key: 'inventory.view',
     area: 'Inventory',
     action: 'view',

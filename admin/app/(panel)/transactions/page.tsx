@@ -48,6 +48,9 @@ const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   negative_return: 'Negative Return',
 };
 
+/** Income in these states is listed but never counted in totals, as on the server. */
+const UNPAID = new Set(['pending', 'cancelled', 'refunded']);
+
 function isInflow(type: TransactionType): boolean {
   return type === 'income' || type === 'positive_return';
 }
@@ -156,11 +159,6 @@ export default function TransactionsPage() {
   const canExport = can('finance.export');
   const [transactions, setTransactions] = useState<PaginatedResponse<Transaction> | null>(null);
   const [stats, setStats] = useState<TransactionStats | null>(null);
-  const [filteredCardTotals, setFilteredCardTotals] = useState<{
-    income: number;
-    outflows: number;
-    net: number;
-  } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState<string>('');
@@ -237,34 +235,6 @@ export default function TransactionsPage() {
     [],
   );
 
-  const fetchFilteredCardTotals = useCallback(async () => {
-    try {
-      const allTx = await fetchAllTransactionsByFilter({
-        transactionType: (typeFilter as TransactionType) || undefined,
-        source: (sourceFilter as TransactionSource) || undefined,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
-      });
-
-      const totals = allTx.reduce(
-        (acc, tx) => {
-          if (isInflow(tx.type)) {
-            acc.income += tx.amount;
-          } else {
-            acc.outflows += tx.amount;
-          }
-          return acc;
-        },
-        { income: 0, outflows: 0, net: 0 },
-      );
-      totals.net = totals.income - totals.outflows;
-      setFilteredCardTotals(totals);
-    } catch (err) {
-      console.error('Failed to fetch filtered card totals:', err);
-      setFilteredCardTotals(null);
-    }
-  }, [fetchAllTransactionsByFilter, typeFilter, sourceFilter, startDate, endDate]);
-
   const fetchStats = useCallback(async () => {
     try {
       const data = await transactionsApi.getStats({
@@ -286,10 +256,6 @@ export default function TransactionsPage() {
   useEffect(() => {
     fetchStats();
   }, [fetchStats]);
-
-  useEffect(() => {
-    fetchFilteredCardTotals();
-  }, [fetchFilteredCardTotals]);
 
   const formatDate = (date: string) => {
     return new Date(date).toLocaleDateString('en-GB', { timeZone: GYM_TZ,
@@ -466,6 +432,7 @@ export default function TransactionsPage() {
       const allTx = await fetchAllTransactionsForExport(exportDateRange);
       const exportTotals = allTx.reduce(
         (acc, tx) => {
+          if (tx.type === 'income' && UNPAID.has(tx.paymentStatus ?? 'paid')) return acc;
           if (isInflow(tx.type)) {
             acc.income += tx.amount;
           } else {
@@ -789,21 +756,21 @@ export default function TransactionsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatsCard
           title="Income"
-          value={formatCurrency(filteredCardTotals?.income ?? stats?.totalIncome ?? 0)}
+          value={formatCurrency(stats?.totalIncome ?? 0)}
           icon="trending_up"
           color="green"
           subtitle={currentPeriod}
         />
         <StatsCard
           title="Outflows"
-          value={formatCurrency(filteredCardTotals?.outflows ?? stats?.totalOutflows ?? 0)}
+          value={formatCurrency(stats?.totalOutflows ?? 0)}
           icon="trending_down"
           color="red"
           subtitle={currentPeriod}
         />
         <StatsCard
           title="Net"
-          value={formatCurrency(filteredCardTotals?.net ?? stats?.netProfit ?? 0)}
+          value={formatCurrency(stats?.netProfit ?? 0)}
           icon="account_balance"
           color="primary"
           subtitle={currentPeriod}

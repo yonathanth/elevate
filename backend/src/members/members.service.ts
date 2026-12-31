@@ -7,6 +7,7 @@ import { MemberDetailsDto, MemberStatsDto, MemberWebDto } from './dto/member-res
 import { Staff } from '../entities/staff.entity';
 import { SyncRecord } from '../entities/sync-record.entity';
 import { RecordsService } from '../records/records.service';
+import { memberBroughtBySql } from '../common/brought-by';
 import { PaginatedResponseDto, createPaginatedResponse } from '../common/dto/pagination.dto';
 
 @Injectable()
@@ -52,6 +53,12 @@ export class MembersService {
           : Promise.resolve(null),
       ]);
 
+    const [by]: { id: number; fullName: string }[] = await this.memberRepository.query(
+      `SELECT s.id, s."fullName" FROM member m JOIN staff s ON s."localId" = ${memberBroughtBySql('m')}
+        WHERE m.id = $1`,
+      [member.id],
+    );
+
     const [addonServices, variants, dropInServices] = await Promise.all([
       this.recordsService.byIds(
         'additional_service',
@@ -90,6 +97,7 @@ export class MembersService {
 
     return {
       trainer: trainer ? { id: trainer.id, fullName: trainer.fullName } : null,
+      broughtBy: by ?? null,
       addons: addons
         .map(a => ({
           ...a,
@@ -167,8 +175,10 @@ export class MembersService {
       );
     }
 
-    // Status filter
-    if (status) {
+    // Status filter; 'expired' is an older name for inactive, which the totals count together
+    if (status === 'inactive') {
+      queryBuilder.andWhere("member.status IN ('inactive', 'expired')");
+    } else if (status) {
       queryBuilder.andWhere('member.status = :status', { status });
     }
 

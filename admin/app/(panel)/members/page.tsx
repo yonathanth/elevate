@@ -201,30 +201,40 @@ export default function MembersPage() {
           value={stats?.totalMembers || 0}
           icon="group"
           color="primary"
+          active={filter.status === null}
+          onClick={() => applyFilter({ ...filter, status: null })}
         />
         <StatsCard
           title="Active"
           value={stats?.activeMembers || 0}
           icon="verified"
           color="green"
+          active={filter.status === 'active'}
+          onClick={() => applyFilter({ ...filter, status: 'active' })}
         />
         <StatsCard
           title="Inactive"
           value={stats?.inactiveMembers || 0}
           icon="event_busy"
           color="red"
+          active={filter.status === 'inactive'}
+          onClick={() => applyFilter({ ...filter, status: 'inactive' })}
         />
         <StatsCard
           title="Frozen"
           value={stats?.frozenMembers || 0}
           icon="ac_unit"
           color="orange"
+          active={filter.status === 'frozen'}
+          onClick={() => applyFilter({ ...filter, status: 'frozen' })}
         />
         <StatsCard
           title="Pending"
           value={stats?.pendingMembers || 0}
           icon="schedule"
           color="blue"
+          active={filter.status === 'pending'}
+          onClick={() => applyFilter({ ...filter, status: 'pending' })}
         />
       </div>
       )}

@@ -168,8 +168,17 @@ describe('route access', () => {
     }
   });
 
-  it('has no payroll, portal or online-payment routes', () => {
-    expect(all.filter((r) => /^(Payroll|Payslips|TrainerPortal|MemberPortal|OnlinePayments|PublicJoin|MyOnlinePayments)/.test(r.id))).toEqual([]);
+  it('keeps payroll admin-only', () => {
+    const payroll = all.filter((x) => x.id.startsWith('PayrollController.'));
+    expect(payroll.length).toBe(5);
+    for (const r of payroll) {
+      expect(r.roles).toEqual(['admin']);
+      expect(r.permissions).toEqual(['payroll.manage']);
+    }
+  });
+
+  it('has no payslip, portal or online-payment routes', () => {
+    expect(all.filter((r) => /^(Payslips|TrainerPortal|MemberPortal|OnlinePayments|PublicJoin|MyOnlinePayments)/.test(r.id))).toEqual([]);
   });
 
   it('lets only admins create, edit and (de)activate accounts', () => {
